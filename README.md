@@ -4,6 +4,17 @@
 
 Volatility 3 plugin that recovers SMB3 session keys of the Linux kernel SMB client (`cifs.ko`) from a memory image, so encrypted SMB3 traffic in a matching capture can be decrypted in Wireshark.
 
+## Two ways to decrypt a capture in Wireshark
+
+`linux.smb3keys` prints both the **derived keys** and the **session key** of every session. Wireshark accepts either. Use *Edit → Preferences → Protocols → SMB2 → Secret session keys for decryption*, or `tshark -o "uat:smb2_seskey_list:<SessionId>,<SessionKey>,<S2C>,<C2S>"`.
+
+| Path | What you enter | When it works |
+|---|---|---|
+| **Derived keys** | `SessionId`, empty session key, `S2C key`, `C2S key` | Always, even if the capture starts **after** the login: no handshake needed. |
+| **Session key** | `SessionId`, `Session key`, empty S2C/C2S | Only if the capture contains the **NEGOTIATE and SESSION_SETUP** exchange of that session. For SMB 3.1.1, Wireshark needs those packets to compute the pre-authentication hash and derive the keys itself. |
+
+Both paths were tested on all three recorded sessions (AES-128-GCM and AES-256-GCM against Samba 4.19, AES-128-GCM against Windows 11 build 26100). Each path decrypted the same packets, and each session's keys decrypt only that session's TCP stream.
+
 ## Validation
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
@@ -34,4 +45,4 @@ Evidence from the public sample (`2026-12-13_samba-final-2sessions`), session `2
 
 The encryption and decryption keys of the same session match the KDF, `smbinfo keys` and the wire: tshark decrypts the session's TCP stream with them. Wireshark decryption only needs those two keys.
 
-> TODO: decide whether the plugin should also derive the on-the-wire signing key itself (the session key and the preauth hash are both in `cifs_ses`) or only flag AES-256 signing keys.
+The plugin flags this in the `Note` column for every AES-256 session. It does not compute the on-wire signing key. Decryption does not need it: use one of the two paths above.

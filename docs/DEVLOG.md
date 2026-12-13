@@ -43,3 +43,16 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - `Shares`: `tree_name` setiap `cifs_tcon` di `ses->tcon_list`.
 - **Kenapa:** analis perlu tahu sesi mana milik server/user/share apa sebelum memakai key-nya. Auth sengaja tidak memakai `ses->sectype` mentah, karena isinya hanya opsi mount (`Unspecified` di sample kita), padahal yang dipakai RawNTLMSSP.
 - **Uji:** sample dua sesi → `192.168.100.20`, `labuser`, `RawNTLMSSP`, `SES_GOOD`, `\\192.168.100.20\labshare` / `\\192.168.100.20\labshare256`. Cocok dengan `DebugData` di `ground_truth_keys.txt` (`Security type: RawNTLMSSP`) dan skenario rekaman. Kolom key tidak berubah.
+
+## 2026-12-13 (commit 6): kolom Session key dan Note; README "Two ways to decrypt"
+- **Apa:** v0.4.0.
+  - Kolom `Session key` = `cifs_ses.auth_key.response[0:auth_key.len]` (panjang ditolak kalau 0 atau > 64; N/A kalau pointer NULL/tidak terbaca).
+  - Kolom `Note`: untuk sesi AES-256 berisi keterangan bahwa signing key di memori diturunkan dengan KDF L=256 dan tidak cocok dengan signature di kabel. Versi kabel sengaja **tidak** dihitung (keputusan Iqbal).
+  - README: bagian "Two ways to decrypt" (key jadi vs session key).
+  - README sample memuat satu kalimat tentang jejak SSH 192.168.100.2 sebagai artefak lab.
+- **Kenapa:** keputusan Iqbal 13 Des. Session key memberi analis jalur kedua yang hanya butuh satu nilai per sesi, asalkan handshake ada di pcap.
+- **Uji:**
+  - Session key plugin = `smbinfo` `Session Key` untuk ketiga sesi (dua sesi Samba + sesi Windows 11 di sample privat).
+  - tshark hanya dengan `SessionId,SessionKey,,`: sample dua sesi → stream 0: 20 paket C/R/W (A), stream 1: 20 paket (B), masing-masing hanya stream sesinya; sample privat Windows 11 → 32 paket. Jumlahnya sama dengan jalur key jadi.
+  - Note muncul hanya di sesi AES-256.
+- **Perintah verifikasi #2 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_

@@ -71,11 +71,33 @@ def _effective_sectype(server, ses, global_secflags: int) -> str:
     return "Unspecified"
 
 
+# Longest session key we accept from cifs_ses.auth_key.len (NTLMSSP: 16 bytes,
+# Kerberos: up to 32). Anything larger is treated as a smeared/garbage length.
+MAX_SESSION_KEY_LEN = 64
+
+AES256_SIGNING_NOTE = (
+    "signing key in memory derived with KDF L=256 (kernel generate_key); "
+    "does not match on-wire signatures"
+)
+
+
+def _read_session_key(layer, ses) -> str:
+    """cifs_ses.auth_key.response[0:auth_key.len] as hex, or N/A."""
+    length = int(ses.auth_key.len)
+    pointer = ses.auth_key.response
+    if not pointer or not 0 < length <= MAX_SESSION_KEY_LEN:
+        return renderers.NotAvailableValue()
+    try:
+        return layer.read(int(pointer), length).hex()
+    except exceptions.InvalidAddressException:
+        return renderers.NotAvailableValue()
+
+
 class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 3, 0)
+    _version = (0, 4, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -215,6 +237,8 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     cipher_name = CIPHERS[cipher_id][0]
                     c2s = layer.read(ses.smb3encryptionkey.vol.offset, key_len).hex()
                     s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len).hex()
+                session_key = _read_session_key(layer, ses)
+                note = AES256_SIGNING_NOTE if key_len == 32 else ""
                 server_addr = utility.array_to_string(ses.ip_addr)
                 user = _read_c_string(ses.user_name)
                 domain = _read_c_string(ses.domainName)
@@ -241,9 +265,11 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     shares,
                     f"{int(server.dialect):#06x}",
                     cipher_name,
+                    session_key,
                     c2s,
                     s2c,
                     sign.hex(),
+                    note,
                 ),
             )
 
@@ -258,9 +284,11 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 ("Shares", str),
                 ("Dialect", str),
                 ("Cipher", str),
+                ("Session key", str),
                 ("C2S key", str),
                 ("S2C key", str),
                 ("Signing key", str),
+                ("Note", str),
             ],
             self._generator(),
         )
