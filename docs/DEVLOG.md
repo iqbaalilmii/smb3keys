@@ -131,3 +131,23 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - `cifs-6.8.0-149.debug.ko` dengan rilis `6.8.0-150-generic` → ditolak (`built for kernel '6.8.0-149-generic'`);
   - `.ko` yang sama dengan rilis yang benar → ISF **byte-identik** dengan `lab/isf/cifs-6.8.0-149-generic.json.xz` (`0563009f…`);
   - paket Debian `linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb` (855 MB) → ISF dalam 77 detik; dibuat ulang dari `cifs.ko` hasil ekstraksi → byte-identik (`321ff394…`).
+
+## 2026-12-14 (commit 13): diuji di kernel kedua, Debian 12 (6.1.0-50-amd64)
+- **Kode plugin tidak berubah.** Yang baru hanya ISF `cifs.ko` Debian dan bagian README *Tested kernels*.
+- **Lab:** VM `smb3-client-deb` (Debian 12.15 netinst, ISO diverifikasi GPG Debian CD signing key + SHA256; preseed `lab/vm/autoinstall/smb3lab_debian_preseed.cfg`; instalasi 8 menit tanpa intervensi). IP statis 192.168.100.30, NAT dilepas sebelum rekaman. `CONFIG_KALLSYMS_ALL=y` dicek (dibutuhkan supaya `cifs_tcp_ses_list` ada di symtab modul).
+- **Simbol:** ISF vmlinux dari Abyss-W4tcher (banner identik dengan `/proc/version`). Paket `-dbg` diverifikasi lewat rantai apt: InRelease (Good signature, key bookworm) → SHA256 `Packages.xz` → SHA256 `.deb`. Validasi silang ISF cifs vs ISF vmlinux: 963 tipe, 6703 field, **0 beda**.
+- **Sample internal** (`lab/samples-internal/`, tidak untuk publik): `2026-12-13_debian12-aes128` (1 sesi) dan `2026-12-13_debian12-2sessions` (AES-128-GCM + AES-256-GCM, `nosharesock`, `require_gcm_256=Y`). Ground truth dengan `smbinfo keys <file>`; panjang key 16/16 dan 32/32.
+- **Hasil uji:**
+
+  | Cek | 1 sesi | 2 sesi |
+  |---|---|---|
+  | Plugin vs `smbinfo` (SessionId, cipher, session key, C2S, S2C) | identik | identik |
+  | KDF independen dari pcap (preauth SHA-512 + SP800-108) | C2S/S2C/signing sama | sama (AES-256: L=256) |
+  | CMAC SESSION_SETUP final | frame 12 MATCH | AES-128 frame 12 MATCH; AES-256 frame 54: key di memori NO MATCH, key L=128 MATCH (perilaku `generate_key()` juga ada di 6.1) |
+  | tshark `--dump` / session key saja | 20 / 20 paket | 18+18; tiap sesi hanya mendekripsi stream-nya sendiri |
+  | Note AES-256 | – | muncul |
+  | ISF Ubuntu pada dump Debian, dan sebaliknya | ERROR mismatch, 0 baris | |
+
+- **Kebersihan dump 2 sesi:** nama host/username/folder profil/IP LAN sebagai teks = 0; LAN#1 biner 6 hit = pointer kernel (pasangan `list_head`), bukan IP. **Tetapi** `/etc/resolv.conf` VM berisi DNS server host (router) dari boot pertama via NAT, dan IP itu ada di dump. Jadi sample Debian tetap **internal**. Temuan yang sama juga ada di sample publik Ubuntu (lihat chat, menunggu keputusan Iqbal).
+- **Pembersihan:** paket `-dbg` 855 MB dihapus; `lab/dbg/cifs-6.1.0-50-amd64.debug.ko` (26 MB) disimpan untuk reproduksi.
+- **Perintah verifikasi #5 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_

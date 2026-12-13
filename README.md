@@ -59,6 +59,44 @@ The plugin checks the `--cifs-isf` file before reading any session, and checks e
 
 How the release check works: `tools/make_cifs_isf.sh` names its input `cifs-<kernel release>.ko`, and dwarf2json stores that file name in the ISF (`metadata.linux.types[].name`). The plugin compares that release with `init_uts_ns.name.release` (`uname -r`) of the memory image. The ISF stays a standard, schema-valid ISF.
 
+## Tested kernels, and building the ISF for another kernel
+
+`cifs.ko` is a module, so its structs are not in the kernel ISF. The plugin needs a second ISF for `cifs.ko`, built for the **exact** kernel build of the memory image. Offsets of the same fields move a lot between builds:
+
+| Field | Ubuntu 24.04, 6.8.0-149-generic | Debian 12, 6.1.0-50-amd64 |
+|---|---|---|
+| `sizeof(TCP_Server_Info)` | 1312 | 1712 |
+| `TCP_Server_Info.cipher_type` | 916 | 1432 |
+| `sizeof(cifs_ses)` | 1256 | 1208 |
+| `cifs_ses.Suid` | 160 | 144 |
+| `cifs_ses.auth_key` | 336 | 312 |
+| `cifs_ses.smb3encryptionkey` | 394 | 360 |
+
+Tested so far:
+
+| Distribution | Kernel | Kernel ISF | Result |
+|---|---|---|---|
+| Ubuntu 24.04.5 | 6.8.0-149-generic | Abyss-W4tcher/volatility3-symbols | public sample, 2 sessions (AES-128-GCM, AES-256-GCM) |
+| Debian 12.15 | 6.1.0-50-amd64 | Abyss-W4tcher/volatility3-symbols | internal samples, 1 and 2 sessions (AES-128-GCM, AES-256-GCM) |
+
+No plugin code had to change for Debian 6.1; only the cifs ISF differs. In both kernels every key matched `smbinfo keys` and an independent KDF computed from the capture.
+
+Build the cifs ISF with `tools/make_cifs_isf.sh <kernel release> <dwarf2json> <out_dir> [<debug package or debug cifs.ko>]`:
+
+```bash
+# Ubuntu: the dbgsym package is downloaded from Launchpad
+tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2json isf/
+
+# Debian: get the kernel debug package first (apt checks its signature), then pass it
+apt-get download linux-image-6.1.0-50-amd64-dbg
+tools/make_cifs_isf.sh 6.1.0-50-amd64 ./dwarf2json isf/ linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb
+
+# Any other distribution: pass a cifs.ko that still has DWARF debug info
+tools/make_cifs_isf.sh <release> ./dwarf2json isf/ /path/to/cifs.ko
+```
+
+The script reads `vermagic` from the module's `.modinfo` and refuses a module built for another kernel, so the release recorded in the ISF always comes from the module itself, not from what was typed. Only `cifs.ko` is unpacked from the package (a Debian `-dbg` package unpacks to about 5.6 GB). The same `cifs.ko` always gives a byte-identical ISF.
+
 ## Validation
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
@@ -76,7 +114,7 @@ So always run, for example, `smbinfo keys /mnt/share/somefile`, and check the ke
 
 For sessions whose cipher is **AES-128**, that key reproduces the AES-CMAC signature of the final SESSION_SETUP response on the wire.
 
-For sessions whose cipher is **AES-256**, it does **not**. The kernel's `generate_key()` (`fs/smb/client/smb2transport.c`, v6.8 and current mainline) picks the KDF length field `L` from the session's cipher for *every* derived key. For an AES-256 session it therefore derives the 16-byte signing key with `L = 256` and keeps the first 16 bytes. The server (Samba 4.19 in our lab) derives it with `L = 128`.
+For sessions whose cipher is **AES-256**, it does **not**. The kernel's `generate_key()` (`fs/smb/client/smb2transport.c`; v6.8 and current mainline source, and observed on v6.1) picks the KDF length field `L` from the session's cipher for *every* derived key. For an AES-256 session it therefore derives the 16-byte signing key with `L = 256` and keeps the first 16 bytes. The server (Samba 4.19 in our lab) derives it with `L = 128`.
 
 The client never verifies the SESSION_SETUP response signature (`smb2_verify_signature()` returns early for that command), and on a sealed mount every later message is encrypted rather than signed. So the mismatch has no visible effect on the mount.
 
@@ -86,6 +124,8 @@ Evidence from the public sample (`2026-12-13_samba-final-2sessions`), session `2
 |---|---|---|---|
 | `smb3signingkey` in memory | `linux.smb3keys` | `0fb4ee3af02e80d5d5a0a6c8c3f3667e` | SP800-108 KDF with **L = 256**, truncated to 16 bytes |
 | spec signing key | SP800-108 KDF (session key from `smbinfo`, preauth hash from the pcap) with **L = 128** | `bf14e76dc4e9c10f2836a0ce469ae303` | AES-CMAC of frame 53 = `f1863c72…72cc` on the wire |
+
+The same happens on Debian 12 (kernel 6.1.0-50-amd64, internal sample, session `822620ed00000000`, AES-256-GCM): the in-memory signing key `20f2a90d323d32bab8fb8652e7c56b6d` equals the KDF with L = 256 and does not verify frame 54; the L = 128 key `fc4a0c477075c2b2db337b40e0ed9ccc` does.
 
 The encryption and decryption keys of the same session match the KDF, `smbinfo keys` and the wire: tshark decrypts the session's TCP stream with them. Wireshark decryption only needs those two keys.
 
