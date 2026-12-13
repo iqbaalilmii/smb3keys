@@ -115,4 +115,8 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   | 9 | #8 + `--dump` | WARNING tambahan, 0 file key |
 
 - **Belum bisa diperbaiki dari plugin:** path `--cifs-isf` yang tidak ada → traceback `FileNotFoundError` dari CLI Volatility (terjadi sebelum plugin berjalan); didokumentasikan di README. Exit code tetap 0 pada ERROR (pola plugin Volatility: log + tanpa baris).
-- **Perintah verifikasi #4 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_
+- **Perintah verifikasi #4 untuk Iqbal:**
+  ```
+  vol3 -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf-test/cifs-wrongrelease.json.xz
+  ```
+  **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0):** ✅ 0 baris data, hanya `ERROR … The cifs ISF was built for kernel 6.1.0-99-amd64, but this memory image runs kernel 6.8.0-149-generic. … Build a matching ISF with: tools/make_cifs_isf.sh 6.8.0-149-generic <dwarf2json> <out_dir>`.
