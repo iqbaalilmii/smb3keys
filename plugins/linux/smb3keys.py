@@ -97,7 +97,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 4, 0)
+    _version = (0, 5, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -111,6 +111,13 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 name="cifs_isf",
                 description="ISF (JSON) with the types of cifs.ko for this exact kernel",
                 optional=False,
+            ),
+            requirements.BooleanRequirement(
+                name="show-secrets",
+                description="Show cleartext credentials (cifs_ses.password); "
+                "hidden by default because plugin output is often shared",
+                optional=True,
+                default=False,
             ),
             requirements.VersionRequirement(
                 name="linux_modules", component=linux_modules.Modules, version=(3, 0, 0)
@@ -217,6 +224,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
         )
         self.context.symbol_space.append(cifs_table)
         tcon_type = cifs_table.name + constants.BANG + "cifs_tcon"
+        show_secrets = self.config.get("show-secrets", False)
 
         for server, ses, secflags in self.list_sessions(
             self.context, self.config["kernel"], cifs_table.name
@@ -241,6 +249,13 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 note = AES256_SIGNING_NOTE if key_len == 32 else ""
                 server_addr = utility.array_to_string(ses.ip_addr)
                 user = _read_c_string(ses.user_name)
+                if not show_secrets:
+                    password = "hidden"
+                elif ses.has_member("password"):
+                    # read at most 512 bytes; longer passwords are shown truncated
+                    password = _read_c_string(ses.password, max_length=512)
+                else:
+                    password = renderers.NotAvailableValue()
                 domain = _read_c_string(ses.domainName)
                 if isinstance(domain, str) and domain and isinstance(user, str):
                     user = f"{domain}\\{user}"
@@ -260,6 +275,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     session_id,
                     server_addr,
                     user,
+                    password,
                     _effective_sectype(server, ses, secflags),
                     _enum_name(ses.ses_status),
                     shares,
@@ -279,6 +295,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 ("SessionId(LE)", str),
                 ("Server", str),
                 ("User", str),
+                ("Password", str),
                 ("Auth", str),
                 ("Status", str),
                 ("Shares", str),

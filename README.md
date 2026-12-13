@@ -4,6 +4,17 @@
 
 Volatility 3 plugin that recovers SMB3 session keys of the Linux kernel SMB client (`cifs.ko`) from a memory image, so encrypted SMB3 traffic in a matching capture can be decrypted in Wireshark.
 
+## Credentials are hidden unless you pass `--show-secrets`
+
+For sessions authenticated with a password (NTLMSSP), `cifs.ko` keeps the mount password in cleartext in `cifs_ses.password` so it can re-authenticate after a reconnect. The plugin can read it, but by default the `Password` column only shows `hidden`:
+
+```
+vol ... linux.smb3keys.Smb3Keys --cifs-isf cifs.json.xz                  # Password: hidden
+vol ... linux.smb3keys.Smb3Keys --cifs-isf cifs.json.xz --show-secrets   # Password: cleartext
+```
+
+Why a separate flag? Plugin output is routinely pasted into incident reports, tickets and chat. Session keys only unlock traffic that was already captured. A cleartext password is a **live credential**: it often still works on the file server and elsewhere (password reuse) after the incident. Revealing it should be a deliberate decision, not a side effect of running the plugin.
+
 ## Two ways to decrypt a capture in Wireshark
 
 `linux.smb3keys` prints both the **derived keys** and the **session key** of every session. Wireshark accepts either. Use *Edit → Preferences → Protocols → SMB2 → Secret session keys for decryption*, or `tshark -o "uat:smb2_seskey_list:<SessionId>,<SessionKey>,<S2C>,<C2S>"`.

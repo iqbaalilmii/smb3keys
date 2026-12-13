@@ -60,3 +60,10 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   vol3 -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.8.0-149-generic.json.xz
   ```
   **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0):** ✅ semua kolom sesuai. 2 baris: `192.168.100.20`, `labuser`, `RawNTLMSSP`, `SES_GOOD`, share `labshare256`/`labshare`; Session key `d8cdd632…1a73` / `6bd42030…682b` = `smbinfo`; Note hanya di baris AES-256-GCM.
+
+## 2026-12-13 (commit 8): kolom Password, hanya dengan `--show-secrets`
+- **Apa:** v0.5.0. `BooleanRequirement` baru `show-secrets` (default False). Kolom `Password` = `cifs_ses.password` (char*, dibaca maksimum 512 byte) **hanya** kalau flag diberikan; tanpa flag berisi `hidden`. README: bagian "Credentials are hidden unless you pass `--show-secrets`" dengan alasannya (output plugin sering dibagikan di laporan/tiket; password = kredensial yang masih hidup).
+- **Kenapa:** keputusan Iqbal 13 Des.
+- **Catatan:** v6.8 juga punya `cifs_ses.password2` (password kedua untuk rotasi). Belum ditampilkan, kandidat tambahan.
+- **Uji:** sample dua sesi tanpa flag → `hidden` ×2; dengan `--show-secrets` → `Orion-Samba-Lab-26` ×2 (password dummy Samba `labuser`, §2.9).
+- **Perintah verifikasi #3 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_
