@@ -55,4 +55,8 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - Session key plugin = `smbinfo` `Session Key` untuk ketiga sesi (dua sesi Samba + sesi Windows 11 di sample privat).
   - tshark hanya dengan `SessionId,SessionKey,,`: sample dua sesi → stream 0: 20 paket C/R/W (A), stream 1: 20 paket (B), masing-masing hanya stream sesinya; sample privat Windows 11 → 32 paket. Jumlahnya sama dengan jalur key jadi.
   - Note muncul hanya di sesi AES-256.
-- **Perintah verifikasi #2 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_
+- **Perintah verifikasi #2 untuk Iqbal** (dijalankan Iqbal dengan path simbol/plugin dari konfigurasi `vol3`-nya sendiri):
+  ```
+  vol3 -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.8.0-149-generic.json.xz
+  ```
+  **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0):** ✅ semua kolom sesuai. 2 baris: `192.168.100.20`, `labuser`, `RawNTLMSSP`, `SES_GOOD`, share `labshare256`/`labshare`; Session key `d8cdd632…1a73` / `6bd42030…682b` = `smbinfo`; Note hanya di baris AES-256-GCM.
