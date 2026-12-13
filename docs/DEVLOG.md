@@ -87,3 +87,32 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - `smb2_seskey_list` 2 baris, format benar, session key terisi;
   - tidak ada password di kedua file dump (dicek dengan `cat`, tidak ada "Orion");
   - `eval tshark … $(cat tshark_args.txt)` → 8 baris "Decrypted SMB3" (Read `secret.txt`, `secret256.txt`; Write `stolen.txt`, `stolen256.txt`).
+
+## 2026-12-13 (commit 11): pesan error dan pemeriksaan ISF
+- **Apa:** v0.7.0.
+  1. `check_cifs_isf()` dijalankan sebelum membaca sesi apa pun:
+     - (a) tipe/member yang dibaca plugin harus ada (`REQUIRED_MEMBERS`), kalau tidak → ERROR "not a usable cifs.ko ISF";
+     - (b) rilis kernel yang tercatat di ISF dibandingkan dengan `init_uts_ns.name.release` dump: beda → ERROR dan tidak ada output; tidak tercatat → WARNING lalu tetap jalan.
+  2. Cek kewajaran per sesi (dialect dikenal, cipher id 0–4, SessionId ≠ 0). Gagal → WARNING (sekali) + `Note` "implausible values…".
+  3. Pesan WARNING yang jelas untuk: `cifs.ko` tidak di-load; modul di-load tanpa sesi (dipindah ke `list_sessions`, supaya tidak muncul dua kali); `cifs_tcp_ses_list` tidak ditemukan.
+  4. `tools/make_cifs_isf.sh` menamai input dwarf2json `cifs-<KVER>.ko`, sehingga rilis tercatat di `metadata.linux.types[].name`. Ini ISF standar; schema ISF menolak key metadata tambahan (`additionalProperties: false`), jadi rilis sengaja tidak disimpan di key baru.
+  5. README: bagian *Troubleshooting*.
+- **Kenapa:** sebelum commit ini, ISF dengan layout salah menghasilkan **output sampah tanpa peringatan** (uji: SessionId `0000…`, cipher `none (0xa75)`), dan ISF yang salah file hanya memberi pesan simbol generik.
+- **Perubahan file lab:** `lab/isf/cifs-6.8.0-149-generic.json.xz` dibuat ulang dari debug `cifs.ko` yang sama (`lab/dbg/`) dengan nama input `cifs-6.8.0-149-generic.ko`. Tipe identik dengan ISF lama (dibandingkan `user_types`/`enums`/`base_types`), hash `.ko` sama (`5a2e29bb…`), SHA256 ISF baru `0563009f…e1d6`. ISF lama disimpan sebagai fixture `lab/isf-test/cifs-partialrelease.json.xz`.
+- **Fixture uji** `lab/isf-test/` (lihat README di sana) + dua dump negatif sementara di folder sementara. Resep membuat ulang: reboot client → `avml acquire` (cifs belum di-load) → `modprobe cifs` → `avml acquire` (tanpa mount).
+- **Uji, matriks 9 kasus:**
+
+  | # | Kasus | Hasil |
+  |---|---|---|
+  | 1 | ISF benar | 2 baris, tanpa pesan |
+  | 2 | ISF tanpa rilis (`cifs.ko`) | WARNING + 2 baris benar |
+  | 3 | ISF spike lama (`6.8.0-149`, tanpa flavour) | ERROR mismatch, 0 baris |
+  | 4 | ISF rilis lain (`6.1.0-99-amd64`) | ERROR mismatch, 0 baris |
+  | 5 | offset digeser | WARNING + Note "implausible" di kedua baris |
+  | 6 | ISF vmlinux sebagai `--cifs-isf` | ERROR "missing TCP_Server_Info, cifs_ses, cifs_tcon" |
+  | 7 | dump tanpa `cifs.ko` | WARNING "not loaded", 0 baris |
+  | 8 | `cifs.ko` tanpa sesi | WARNING "no SMB sessions", 0 baris |
+  | 9 | #8 + `--dump` | WARNING tambahan, 0 file key |
+
+- **Belum bisa diperbaiki dari plugin:** path `--cifs-isf` yang tidak ada → traceback `FileNotFoundError` dari CLI Volatility (terjadi sebelum plugin berjalan); didokumentasikan di README. Exit code tetap 0 pada ERROR (pola plugin Volatility: log + tanpa baris).
+- **Perintah verifikasi #4 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_

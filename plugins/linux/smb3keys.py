@@ -2,6 +2,7 @@
 # Spike for the 2026 Volatility Plugin Contest. Licensed under the Volatility Software License 1.0.
 #
 import logging
+import re
 from typing import Iterator, List, Optional, Tuple
 
 from volatility3.framework import constants, exceptions, interfaces, renderers
@@ -93,6 +94,35 @@ def _read_session_key(layer, ses) -> str:
         return renderers.NotAvailableValue()
 
 
+# Types and members the plugin reads; a cifs ISF without them is the wrong file.
+REQUIRED_MEMBERS = {
+    "TCP_Server_Info": ("tcp_ses_list", "smb_ses_list", "cipher_type", "dialect"),
+    "cifs_ses": (
+        "smb_ses_list",
+        "Suid",
+        "ip_addr",
+        "auth_key",
+        "sectype",
+        "ses_status",
+        "tcon_list",
+        "smb3signingkey",
+        "smb3encryptionkey",
+        "smb3decryptionkey",
+    ),
+    "cifs_tcon": ("tcon_list", "tree_name"),
+}
+# SMB2/3 dialect ids a cifs.ko session can have (fs/smb/common/smb2pdu.h).
+KNOWN_DIALECTS = {0x0202, 0x0210, 0x0300, 0x0302, 0x0311}
+# tools/make_cifs_isf.sh names the input file cifs-<kernel release>.ko, and
+# dwarf2json records that name in metadata.linux.types[].name.
+ISF_SOURCE_NAME = re.compile(r"^cifs-(?P<release>\d+\.\d+[^/]*?)(?:\.debug)?\.ko$")
+HOW_TO_BUILD_ISF = (
+    "Build a matching ISF with: tools/make_cifs_isf.sh {release} <dwarf2json> <out_dir>"
+)
+IMPLAUSIBLE_NOTE = (
+    "implausible values: the cifs ISF probably does not match this kernel"
+)
+
 UAT_FILE_NAME = "smb2_seskey_list"
 TSHARK_ARGS_FILE_NAME = "tshark_args.txt"
 
@@ -113,7 +143,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 6, 0)
+    _version = (0, 7, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -187,6 +217,69 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             return field_size
         return wanted
 
+    @staticmethod
+    def kernel_release(
+        context: interfaces.context.ContextInterface, kernel_module_name: str
+    ) -> Optional[str]:
+        """`uname -r` of the memory image (init_uts_ns.name.release), or None."""
+        try:
+            vmlinux = context.modules[kernel_module_name]
+            uts = vmlinux.object_from_symbol("init_uts_ns")
+            return utility.array_to_string(uts.name.release)
+        except (exceptions.SymbolError, exceptions.InvalidAddressException):
+            return None
+
+    @staticmethod
+    def isf_kernel_release(
+        table: interfaces.symbols.SymbolTableInterface,
+    ) -> Optional[str]:
+        """Kernel release recorded in a cifs ISF built by make_cifs_isf.sh, or None."""
+        metadata = table.metadata
+        if metadata is None or not hasattr(metadata, "get_types_sources"):
+            return None
+        for source in metadata.get_types_sources():
+            match = ISF_SOURCE_NAME.match((source or {}).get("name", ""))
+            if match:
+                return match.group("release")
+        return None
+
+    @staticmethod
+    def missing_members(table: interfaces.symbols.SymbolTableInterface) -> List[str]:
+        """'type.member' names the plugin needs but the ISF does not define."""
+        missing = []
+        for type_name, members in REQUIRED_MEMBERS.items():
+            try:
+                present = table.get_type(type_name).vol.members
+            except exceptions.SymbolError:
+                missing.append(type_name)
+                continue
+            missing.extend(f"{type_name}.{m}" for m in members if m not in present)
+        return missing
+
+    def check_cifs_isf(self, table, release: Optional[str]) -> Optional[str]:
+        """Return an error message if the cifs ISF cannot be used, else None."""
+        build_hint = HOW_TO_BUILD_ISF.format(release=release or "<kernel release>")
+        missing = self.missing_members(table)
+        if missing:
+            return (
+                f"--cifs-isf is not a usable cifs.ko ISF: missing {', '.join(missing[:5])}"
+                f"{' ...' if len(missing) > 5 else ''}. {build_hint}"
+            )
+        isf_release = self.isf_kernel_release(table)
+        if isf_release is None:
+            vollog.warning(
+                "The cifs ISF does not record which kernel it was built for, so it "
+                "cannot be checked against this image. Results are checked for "
+                f"plausibility only. {build_hint}"
+            )
+        elif release is not None and isf_release != release:
+            return (
+                f"The cifs ISF was built for kernel {isf_release}, but this memory "
+                f"image runs kernel {release}. Struct layouts differ between kernel "
+                f"builds, so the keys would be wrong. {build_hint}"
+            )
+        return None
+
     @classmethod
     def list_sessions(
         cls,
@@ -207,12 +300,19 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 cifs_mod = mod
                 break
         if cifs_mod is None:
-            vollog.info("cifs.ko is not loaded in this image")
+            vollog.warning(
+                "cifs.ko is not loaded in this memory image, so there are no "
+                "kernel SMB client sessions to report"
+            )
             return
 
         head_addr = cls.find_module_symbol(context, cifs_mod, "cifs_tcp_ses_list")
         if head_addr is None:
-            vollog.warning("cifs_tcp_ses_list not found in the cifs.ko symbol table")
+            vollog.warning(
+                "cifs.ko is loaded, but cifs_tcp_ses_list was not found in its symbol "
+                "table in memory (module symbols missing or unreadable); cannot list "
+                "sessions"
+            )
             return
 
         secflags = CIFSSEC_DEF_NTLMSSP_ONLY
@@ -229,9 +329,15 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
 
         server_type = cifs_table + constants.BANG + "TCP_Server_Info"
         ses_type = cifs_table + constants.BANG + "cifs_ses"
+        found = 0
         for server in head.to_list(server_type, "tcp_ses_list"):
             for ses in server.smb_ses_list.to_list(ses_type, "smb_ses_list"):
+                found += 1
                 yield server, ses, int(secflags)
+        if not found:
+            vollog.warning(
+                "cifs.ko is loaded but has no SMB sessions (no active kernel SMB mounts)"
+            )
 
     def _generator(self):
         kernel = self.context.modules[self.config["kernel"]]
@@ -246,9 +352,16 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             class_types={"list_head": extensions.list_head},
         )
         self.context.symbol_space.append(cifs_table)
+
+        release = self.kernel_release(self.context, self.config["kernel"])
+        problem = self.check_cifs_isf(cifs_table, release)
+        if problem:
+            vollog.error(problem)
+            return
         tcon_type = cifs_table.name + constants.BANG + "cifs_tcon"
         show_secrets = self.config.get("show-secrets", False)
         uat_lines = []
+        warned_implausible = False
 
         for server, ses, secflags in self.list_sessions(
             self.context, self.config["kernel"], cifs_table.name
@@ -271,6 +384,21 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len).hex()
                 session_key = _read_session_key(layer, ses)
                 note = AES256_SIGNING_NOTE if key_len == 32 else ""
+                dialect = int(server.dialect)
+                if (
+                    dialect not in KNOWN_DIALECTS
+                    or not 0 <= cipher_id <= 4
+                    or int(ses.Suid) == 0
+                ):
+                    note = IMPLAUSIBLE_NOTE
+                    if not warned_implausible:
+                        warned_implausible = True
+                        vollog.warning(
+                            f"Session at {ses.vol.offset:#x} has implausible values "
+                            f"(dialect {dialect:#x}, cipher {cipher_id:#x}, SessionId "
+                            f"{int(ses.Suid):#x}); the cifs ISF probably does not match "
+                            "this kernel"
+                        )
                 server_addr = utility.array_to_string(ses.ip_addr)
                 user = _read_c_string(ses.user_name)
                 if not show_secrets:
@@ -304,7 +432,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     _effective_sectype(server, ses, secflags),
                     _enum_name(ses.ses_status),
                     shares,
-                    f"{int(server.dialect):#06x}",
+                    f"{dialect:#06x}",
                     cipher_name,
                     session_key,
                     c2s,

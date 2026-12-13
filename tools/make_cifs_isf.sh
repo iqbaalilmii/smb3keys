@@ -17,11 +17,14 @@ curl -fL --retry 5 -o "$WORK/dbgsym.ddeb" "https://launchpad.net/ubuntu/+archive
 ar p "$WORK/dbgsym.ddeb" data.tar.xz | tar -xJ -C "$WORK" --wildcards '*/fs/smb/client/cifs.ko*'
 KO_ZST="$(find "$WORK" -name 'cifs.ko.zst' | head -1)"
 if command -v zstd >/dev/null; then
-  zstd -d -q "$KO_ZST" -o "$WORK/cifs.ko"
+  zstd -d -q "$KO_ZST" -o "$WORK/cifs-${KVER}.ko"
 else
-  python3 -I -c "import sys; from compression import zstd; open(sys.argv[2],'wb').write(zstd.decompress(open(sys.argv[1],'rb').read()))" "$KO_ZST" "$WORK/cifs.ko"
+  python3 -I -c "import sys; from compression import zstd; open(sys.argv[2],'wb').write(zstd.decompress(open(sys.argv[1],'rb').read()))" "$KO_ZST" "$WORK/cifs-${KVER}.ko"
 fi
 
 # Types only: symbol addresses come from the module's symbol table in the memory image.
-"$D2J" linux --elf-types "$WORK/cifs.ko" | xz > "$OUT/cifs-${KVER}.json.xz"
+# The input is named cifs-<kernel release>.ko on purpose: dwarf2json stores that name in
+# metadata.linux.types[].name, and linux.smb3keys reads the release from it to refuse an
+# ISF that was built for a different kernel than the memory image.
+"$D2J" linux --elf-types "$WORK/cifs-${KVER}.ko" | xz > "$OUT/cifs-${KVER}.json.xz"
 echo "ISF written to $OUT/cifs-${KVER}.json.xz"
