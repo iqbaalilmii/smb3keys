@@ -26,6 +26,22 @@ Why a separate flag? Plugin output is routinely pasted into incident reports, ti
 
 Both paths were tested on all three recorded sessions (AES-128-GCM and AES-256-GCM against Samba 4.19, AES-128-GCM against Windows 11 build 26100). Each path decrypted the same packets, and each session's keys decrypt only that session's TCP stream.
 
+## `--dump`: key files for Wireshark and tshark
+
+With `--dump` the plugin also writes two files to the Volatility output directory (`-o <dir>`):
+
+| File | Content | Use |
+|---|---|---|
+| `smb2_seskey_list` | one line per session: `SessionId,SessionKey,S2C,C2S` (bare hex, no quotes) | copy into your Wireshark profile directory (Linux: `~/.config/wireshark/`), or import it in *Preferences → Protocols → SMB2 → Secret session keys* |
+| `tshark_args.txt` | one `-o "uat:smb2_seskey_list:…"` per session | `eval tshark -r capture.pcap $(cat tshark_args.txt)` |
+
+Each line carries both the session key and the derived keys, so the same file works for both decryption paths above. **Passwords are never written to these files**, even with `--show-secrets`.
+
+```
+vol -o out/ -f memory.lime linux.smb3keys.Smb3Keys --cifs-isf cifs.json.xz --dump
+eval tshark -r smb3.pcap $(cat out/tshark_args.txt) -Y smb2
+```
+
 ## Validation
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory

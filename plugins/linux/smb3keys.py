@@ -93,11 +93,27 @@ def _read_session_key(layer, ses) -> str:
         return renderers.NotAvailableValue()
 
 
+UAT_FILE_NAME = "smb2_seskey_list"
+TSHARK_ARGS_FILE_NAME = "tshark_args.txt"
+
+
+def uat_line(session_id: str, session_key, s2c, c2s) -> str:
+    """One Wireshark 'SMB2 secret session keys' record: id,seskey,s2ckey,c2skey.
+
+    Fields are bare hex (no quotes); an unknown field is left empty. The same
+    text works as a line in the profile file and after "-o uat:smb2_seskey_list:".
+    """
+    fields = [session_id] + [
+        v if isinstance(v, str) else "" for v in (session_key, s2c, c2s)
+    ]
+    return ",".join(fields)
+
+
 class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 5, 0)
+    _version = (0, 6, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -111,6 +127,13 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 name="cifs_isf",
                 description="ISF (JSON) with the types of cifs.ko for this exact kernel",
                 optional=False,
+            ),
+            requirements.BooleanRequirement(
+                name="dump",
+                description="Write the keys as a Wireshark key file (smb2_seskey_list) "
+                "and tshark arguments (tshark_args.txt); never includes passwords",
+                optional=True,
+                default=False,
             ),
             requirements.BooleanRequirement(
                 name="show-secrets",
@@ -225,6 +248,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
         self.context.symbol_space.append(cifs_table)
         tcon_type = cifs_table.name + constants.BANG + "cifs_tcon"
         show_secrets = self.config.get("show-secrets", False)
+        uat_lines = []
 
         for server, ses, secflags in self.list_sessions(
             self.context, self.config["kernel"], cifs_table.name
@@ -269,6 +293,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 )
                 continue
 
+            uat_lines.append(uat_line(session_id, session_key, s2c, c2s))
             yield (
                 0,
                 (
@@ -288,6 +313,24 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     note,
                 ),
             )
+
+        if self.config.get("dump", False):
+            self._write_key_files(uat_lines)
+
+    def _write_key_files(self, uat_lines: List[str]) -> None:
+        """Write the Wireshark key file and a ready-to-use tshark argument list."""
+        if not uat_lines:
+            vollog.warning("--dump: no SMB sessions found, no key files written")
+            return
+        with self.open(UAT_FILE_NAME) as handle:
+            handle.write(("\n".join(uat_lines) + "\n").encode())
+        args = " ".join(f'-o "uat:smb2_seskey_list:{line}"' for line in uat_lines)
+        with self.open(TSHARK_ARGS_FILE_NAME) as handle:
+            handle.write((args + "\n").encode())
+        vollog.info(
+            f"--dump: wrote {len(uat_lines)} session(s) to {UAT_FILE_NAME} "
+            f"and {TSHARK_ARGS_FILE_NAME}"
+        )
 
     def run(self):
         return renderers.TreeGrid(

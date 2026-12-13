@@ -66,4 +66,17 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
 - **Kenapa:** keputusan Iqbal 13 Des.
 - **Catatan:** v6.8 juga punya `cifs_ses.password2` (password kedua untuk rotasi). Belum ditampilkan, kandidat tambahan.
 - **Uji:** sample dua sesi tanpa flag → `hidden` ×2; dengan `--show-secrets` → `Orion-Samba-Lab-26` ×2 (password dummy Samba `labuser`, §2.9).
-- **Perintah verifikasi #3 untuk Iqbal:** lihat chat. Hasil: _(diisi Iqbal)_
+- **Perintah verifikasi:** digabung dengan commit 9 (verifikasi #3).
+
+## 2026-12-13 (commit 9): `--dump` (file key Wireshark + argumen tshark)
+- **Apa:** v0.6.0. `BooleanRequirement` `dump`. Setelah semua baris dikeluarkan, plugin menulis lewat `self.open()` (file handler Volatility, mengikuti `-o`):
+  - `smb2_seskey_list`: satu baris per sesi `SessionId,SessionKey,S2C,C2S`, hex tanpa kutip;
+  - `tshark_args.txt`: `-o "uat:smb2_seskey_list:…"` per sesi.
+  - Fungsi `uat_line()` terpisah supaya bisa diuji sendiri. README: bagian `--dump`.
+- **Kenapa:** desain §4 di `05_spike_smb3keys.md`; menghapus langkah salin-tempel key manual. `smb3keys.json` dari desain awal dibatalkan karena Volatility sudah punya `-r json`. Password **tidak pernah** ditulis ke file.
+- **Uji:**
+  - sample dua sesi → 2 baris di kedua file;
+  - `smb2_seskey_list` dipasang sebagai file profil Wireshark (`XDG_CONFIG_HOME` sementara) → tshark mendekripsi stream 0 (20) + stream 1 (20);
+  - `eval tshark … $(cat tshark_args.txt)` → hasil sama;
+  - dengan `--show-secrets`, kolom Password terisi tapi file dump **identik** dan berisi 0 kemunculan password.
+- **Perintah verifikasi #3 untuk Iqbal** (mencakup commit 8 + 9): lihat chat. Hasil: _(diisi Iqbal)_
