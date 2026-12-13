@@ -55,6 +55,7 @@ The plugin checks the `--cifs-isf` file before reading any session, and checks e
 | `WARNING: cifs.ko is not loaded in this memory image …` | No kernel SMB client in this image. | Nothing to recover. Userland SMB clients (`smbclient`, `smbd`) are out of scope (see FKIE `linux.smbkeys`). |
 | `WARNING: cifs.ko is loaded but has no SMB sessions …` | The module is loaded, but there was no active kernel SMB mount when memory was acquired. | Nothing to recover. Keys are freed when the last mount of a session is unmounted. |
 | `WARNING: cifs.ko is loaded, but cifs_tcp_ses_list was not found …` | The module's symbol table in memory is missing or unreadable. | Check that the module's memory was acquired (smear, paged-out data). |
+| `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` and `…kernel.symbol_table_name` | Volatility found no kernel ISF whose banner matches the image. This happens before the plugin runs. | Put the kernel ISF in `symbols/linux/` or pass its directory with `-s` (see *Tested kernels*). |
 | `FileNotFoundError: Non-existent file … passed to URIRequirement` (traceback) | The `--cifs-isf` path does not exist. This message comes from the Volatility command line itself, before the plugin runs. | Fix the path. |
 
 How the release check works: `tools/make_cifs_isf.sh` names its input `cifs-<kernel release>.ko`, and dwarf2json stores that file name in the ISF (`metadata.linux.types[].name`). The plugin compares that release with `init_uts_ns.name.release` (`uname -r`) of the memory image. The ISF stays a standard, schema-valid ISF.
@@ -80,6 +81,8 @@ Tested so far:
 | Debian 12.15 | 6.1.0-50-amd64 | Abyss-W4tcher/volatility3-symbols | internal samples, 1 and 2 sessions (AES-128-GCM, AES-256-GCM) |
 
 No plugin code had to change for Debian 6.1; only the cifs ISF differs. In both kernels every key matched `smbinfo keys` and an independent KDF computed from the capture.
+
+The **kernel** ISF is found by Volatility itself, by banner: put it in Volatility's `symbols/linux/` directory, or pass its directory with `-s` (for example `vol -s lab/symbols …`; `-s` adds to the default symbol directories). If it is missing, Volatility stops before the plugin runs with `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` / `…symbol_table_name`. The **cifs** ISF is always passed explicitly with `--cifs-isf`.
 
 Build the cifs ISF with `tools/make_cifs_isf.sh <kernel release> <dwarf2json> <out_dir> [<debug package or debug cifs.ko>]`:
 
