@@ -26,7 +26,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 1, 0)
+    _version = (0, 2, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -63,6 +63,28 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             if sym.get_name() == wanted:
                 return sym.st_value & layer.address_mask
         return None
+
+    @staticmethod
+    def key_length(
+        cipher_id: int, field: interfaces.objects.ObjectInterface
+    ) -> Optional[int]:
+        """How many bytes of an encryption/decryption key field are real key material.
+
+        The cipher decides the key size (16 bytes for AES-128-*, 32 for AES-256-*),
+        and the struct field decides how much can be stored (32 bytes since v5.10,
+        16 bytes before). Returns None when no encryption cipher was negotiated.
+        """
+        if cipher_id not in CIPHERS:
+            return None
+        wanted = CIPHERS[cipher_id][1]
+        field_size = len(field)
+        if wanted > field_size:
+            vollog.warning(
+                f"cipher {CIPHERS[cipher_id][0]} needs {wanted} key bytes but the "
+                f"cifs_ses field holds only {field_size}; reporting {field_size}"
+            )
+            return field_size
+        return wanted
 
     @classmethod
     def list_sessions(
@@ -117,13 +139,21 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             self.context, self.config["kernel"], cifs_table.name
         ):
             try:
-                cipher_name, key_len = CIPHERS.get(
-                    int(server.cipher_type), ("none/unknown", 32)
-                )
+                cipher_id = int(server.cipher_type)
                 session_id = int(ses.Suid).to_bytes(8, "little").hex()
-                c2s = layer.read(ses.smb3encryptionkey.vol.offset, key_len)
-                s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len)
-                sign = layer.read(ses.smb3signingkey.vol.offset, 16)
+                sign = layer.read(
+                    ses.smb3signingkey.vol.offset, len(ses.smb3signingkey)
+                )
+                key_len = self.key_length(cipher_id, ses.smb3encryptionkey)
+                if key_len is None:
+                    # No encryption negotiated (or an unknown cipher id): there are
+                    # no meaningful encryption/decryption keys to report.
+                    cipher_name = f"none ({cipher_id:#x})"
+                    c2s = s2c = renderers.NotApplicableValue()
+                else:
+                    cipher_name = CIPHERS[cipher_id][0]
+                    c2s = layer.read(ses.smb3encryptionkey.vol.offset, key_len).hex()
+                    s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len).hex()
             except exceptions.InvalidAddressException as excp:
                 vollog.debug(
                     f"cifs_ses at {ses.vol.offset:#x} unreadable at {excp.invalid_address:#x}"
@@ -136,8 +166,8 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     session_id,
                     f"{int(server.dialect):#06x}",
                     cipher_name,
-                    c2s.hex(),
-                    s2c.hex(),
+                    c2s,
+                    s2c,
                     sign.hex(),
                 ),
             )
