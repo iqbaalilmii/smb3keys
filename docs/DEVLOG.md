@@ -120,3 +120,14 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   vol3 -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf-test/cifs-wrongrelease.json.xz
   ```
   **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0):** ✅ 0 baris data, hanya `ERROR … The cifs ISF was built for kernel 6.1.0-99-amd64, but this memory image runs kernel 6.8.0-149-generic. … Build a matching ISF with: tools/make_cifs_isf.sh 6.8.0-149-generic <dwarf2json> <out_dir>`.
+
+## 2026-12-14 (commit 12): `make_cifs_isf.sh` untuk distro apa pun + cek vermagic
+- **Apa:** argumen ke-4 opsional: paket debug (`.deb`/`.ddeb`) atau `cifs.ko` dengan DWARF (`.ko`, `.ko.xz`, `.ko.zst`, `.ko.gz`). Tanpa argumen ke-4, hanya kernel Ubuntu `*-generic` yang diunduh otomatis; kernel lain mendapat pesan yang menyebut `apt-get download linux-image-<release>-dbg`.
+- **Cek baru:** `vermagic` dari `.modinfo` modul harus sama dengan rilis yang diminta, dan modul harus punya `.debug_info`.
+- **Kenapa:** sebelum ini, stempel rilis di ISF hanya berasal dari argumen yang diketik. Paket kernel `-49` yang diberi argumen `-50` akan menghasilkan ISF salah yang tetap lolos pemeriksaan rilis di plugin. Sekarang stempel berasal dari modul itu sendiri.
+- **Uji:**
+  - tanpa argumen → usage;
+  - Debian tanpa paket → error + petunjuk `apt-get download`;
+  - `cifs-6.8.0-149.debug.ko` dengan rilis `6.8.0-150-generic` → ditolak (`built for kernel '6.8.0-149-generic'`);
+  - `.ko` yang sama dengan rilis yang benar → ISF **byte-identik** dengan `lab/isf/cifs-6.8.0-149-generic.json.xz` (`0563009f…`);
+  - paket Debian `linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb` (855 MB) → ISF dalam 77 detik; dibuat ulang dari `cifs.ko` hasil ekstraksi → byte-identik (`321ff394…`).
