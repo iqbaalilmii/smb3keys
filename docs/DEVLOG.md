@@ -28,4 +28,8 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
 - **Uji sample final** `lab/samples/2026-12-13_samba-final-2sessions/` dengan v0.2.0:
   - sesi `8e3747fa00000000` AES-128-GCM: C2S/S2C/signing = `smbinfo` = KDF; CMAC frame 11 MATCH; tshark mendekripsi stream 0 (20 paket C/R/W) hanya dengan key sesi ini.
   - sesi `2744ee4b00000000` AES-256-GCM: C2S/S2C 32 byte = `smbinfo` (FULL_KEY) = KDF; tshark mendekripsi stream 1 (20 paket) hanya dengan key sesi ini; signing: lihat README.
-- **Perintah verifikasi #1 untuk Iqbal:** lihat pesan chat 13 Des (perintah vol3 pada sample dua sesi). Hasil: _(diisi Iqbal)_
+- **Perintah verifikasi #1 untuk Iqbal:**
+  ```
+  vol3 -s lab/symbols -p smb3keys/plugins -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.8.0-149-generic.json.xz
+  ```
+  **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0, mesin sendiri):** ✅ 2 baris, identik dengan `plugin_output_v0.2.0.txt` dan `ground_truth_keys.txt`: `2744ee4b00000000` AES-256-GCM C2S `68bcb8dc…5ab8` / S2C `7893dcd7…60c8` (32 byte); `8e3747fa00000000` AES-128-GCM C2S `6b21cd17…3283` / S2C `bef968ef…263a` (16 byte).
