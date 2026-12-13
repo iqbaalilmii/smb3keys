@@ -21,3 +21,11 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
 - **Uji regresi:** sample AES-128 `lab/samples/2026-12-13_samba-final/` → output identik dengan v0.1.0 (C2S `bdd3d52b…d6c6`, S2C `87eecaf5…3406`).
 - **Uji utama:** menunggu sample dua sesi (AES-128-GCM + AES-256-GCM).
 - **Perintah verifikasi untuk Iqbal:** diberikan setelah sample dua sesi selesai (satu perintah, lihat entri berikutnya).
+
+## 2026-12-13 (commit 3): README draft, bagian Validation
+- **Apa:** `README.md` baru, baru berisi bagian *Validation*: (1) `smbinfo keys` harus dijalankan pada file, karena pada direktori key AES-256 terpotong 16 byte; (2) signing key sesi AES-256 di memori ≠ signing key di kabel (kernel memakai KDF `L=256`).
+- **Kenapa:** keputusan Iqbal (temuan smbinfo masuk README "Validation"). Temuan (2) muncul saat validasi sample final dua sesi. Ini perilaku kernel, bukan bug plugin: plugin membaca field apa adanya. Bukti: KDF `L=256` terpotong = nilai plugin; KDF `L=128` = CMAC frame 53 di kabel.
+- **Uji sample final** `lab/samples/2026-12-13_samba-final-2sessions/` dengan v0.2.0:
+  - sesi `8e3747fa00000000` AES-128-GCM: C2S/S2C/signing = `smbinfo` = KDF; CMAC frame 11 MATCH; tshark mendekripsi stream 0 (20 paket C/R/W) hanya dengan key sesi ini.
+  - sesi `2744ee4b00000000` AES-256-GCM: C2S/S2C 32 byte = `smbinfo` (FULL_KEY) = KDF; tshark mendekripsi stream 1 (20 paket) hanya dengan key sesi ini; signing: lihat README.
+- **Perintah verifikasi #1 untuk Iqbal:** lihat pesan chat 13 Des (perintah vol3 pada sample dua sesi). Hasil: _(diisi Iqbal)_
