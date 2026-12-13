@@ -79,4 +79,11 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - `smb2_seskey_list` dipasang sebagai file profil Wireshark (`XDG_CONFIG_HOME` sementara) → tshark mendekripsi stream 0 (20) + stream 1 (20);
   - `eval tshark … $(cat tshark_args.txt)` → hasil sama;
   - dengan `--show-secrets`, kolom Password terisi tapi file dump **identik** dan berisi 0 kemunculan password.
-- **Perintah verifikasi #3 untuk Iqbal** (mencakup commit 8 + 9): lihat chat. Hasil: _(diisi Iqbal)_
+- **Perintah verifikasi #3 untuk Iqbal** (mencakup commit 8 + 9):
+  ```
+  mkdir -p /tmp/v3 && vol3 -o /tmp/v3 -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.8.0-149-generic.json.xz --dump --show-secrets
+  ```
+  **Hasil (Iqbal, 13 Des 2026):** ✅
+  - `smb2_seskey_list` 2 baris, format benar, session key terisi;
+  - tidak ada password di kedua file dump (dicek dengan `cat`, tidak ada "Orion");
+  - `eval tshark … $(cat tshark_args.txt)` → 8 baris "Decrypted SMB3" (Read `secret.txt`, `secret256.txt`; Write `stolen.txt`, `stolen256.txt`).
