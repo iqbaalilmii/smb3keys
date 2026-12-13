@@ -33,3 +33,13 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   vol3 -s lab/symbols -p smb3keys/plugins -f lab/samples/2026-12-13_samba-final-2sessions/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.8.0-149-generic.json.xz
   ```
   **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0, mesin sendiri):** ✅ 2 baris, identik dengan `plugin_output_v0.2.0.txt` dan `ground_truth_keys.txt`: `2744ee4b00000000` AES-256-GCM C2S `68bcb8dc…5ab8` / S2C `7893dcd7…60c8` (32 byte); `8e3747fa00000000` AES-128-GCM C2S `6b21cd17…3283` / S2C `bef968ef…263a` (16 byte).
+
+## 2026-12-13 (commit 5): kolom konteks Server, User, Auth, Status, Shares
+- **Apa:** kolom baru (v0.3.0):
+  - `Server`: `cifs_ses.ip_addr`.
+  - `User`: `domainName\user_name` (char* kernel; N/A kalau NULL).
+  - `Auth`: tipe autentikasi yang **benar-benar dipakai**, meniru `smb2_select_sectype()` (`smb2pdu.c` v6.8) dari `ses->sectype` + `server->sec_ntlmssp/sec_kerberos/sec_mskerberos` + global `cifs.ko` `global_secflags` yang dibaca dari dump (fallback ke default kernel + warning).
+  - `Status`: enum `ses_status` dari ISF.
+  - `Shares`: `tree_name` setiap `cifs_tcon` di `ses->tcon_list`.
+- **Kenapa:** analis perlu tahu sesi mana milik server/user/share apa sebelum memakai key-nya. Auth sengaja tidak memakai `ses->sectype` mentah, karena isinya hanya opsi mount (`Unspecified` di sample kita), padahal yang dipakai RawNTLMSSP.
+- **Uji:** sample dua sesi → `192.168.100.20`, `labuser`, `RawNTLMSSP`, `SES_GOOD`, `\\192.168.100.20\labshare` / `\\192.168.100.20\labshare256`. Cocok dengan `DebugData` di `ground_truth_keys.txt` (`Security type: RawNTLMSSP`) dan skenario rekaman. Kolom key tidak berubah.

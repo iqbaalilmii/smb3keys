@@ -6,6 +6,7 @@ from typing import Iterator, List, Optional, Tuple
 
 from volatility3.framework import constants, exceptions, interfaces, renderers
 from volatility3.framework.configuration import requirements
+from volatility3.framework.objects import utility
 from volatility3.framework.symbols import intermed
 from volatility3.framework.symbols.linux import extensions
 from volatility3.framework.symbols.linux.utilities import modules as linux_modules
@@ -22,11 +23,59 @@ CIPHERS = {
 }
 
 
+def _read_c_string(pointer: interfaces.objects.ObjectInterface, max_length: int = 256):
+    """Read a NUL-terminated char* from kernel memory, or N/A if NULL/unreadable."""
+    if not pointer or not pointer.is_readable():
+        return renderers.NotAvailableValue()
+    try:
+        return utility.pointer_to_string(pointer, max_length)
+    except exceptions.InvalidAddressException:
+        return renderers.NotAvailableValue()
+
+
+def _enum_name(value: interfaces.objects.ObjectInterface) -> str:
+    """Name of an enum value from the ISF (e.g. SES_GOOD), or the raw number."""
+    try:
+        return value.description
+    except ValueError:
+        return f"unknown ({int(value)})"
+
+
+# global_secflags bits, from fs/smb/client/cifsglob.h (v6.8)
+CIFSSEC_MAY_KRB5 = 0x00008
+CIFSSEC_MAY_NTLMSSP = 0x00080
+# Default of global_secflags (CIFSSEC_DEF = MAY_SIGN | MAY_NTLMV2 | MAY_NTLMSSP);
+# only the NTLMSSP bit matters below. Used if the symbol cannot be read.
+CIFSSEC_DEF_NTLMSSP_ONLY = CIFSSEC_MAY_NTLMSSP
+
+
+def _effective_sectype(server, ses, global_secflags: int) -> str:
+    """Authentication type the kernel actually used for this session.
+
+    ses->sectype is only what the mount options requested ("Unspecified" by
+    default). This mirrors smb2_select_sectype() in fs/smb/client/smb2pdu.c
+    (v6.8), which /proc/fs/cifs/DebugData also uses for "Security type".
+    """
+    requested = _enum_name(ses.sectype)
+    if requested in ("Kerberos", "RawNTLMSSP"):
+        return requested
+    if requested == "NTLMv2":
+        return "RawNTLMSSP"
+    if requested == "Unspecified":
+        if server.sec_ntlmssp and global_secflags & CIFSSEC_MAY_NTLMSSP:
+            return "RawNTLMSSP"
+        if (server.sec_kerberos or server.sec_mskerberos) and (
+            global_secflags & CIFSSEC_MAY_KRB5
+        ):
+            return "Kerberos"
+    return "Unspecified"
+
+
 class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 29, 0)
-    _version = (0, 2, 0)
+    _version = (0, 3, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -93,9 +142,11 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
         kernel_module_name: str,
         cifs_table: str,
     ) -> Iterator[
-        Tuple[interfaces.objects.ObjectInterface, interfaces.objects.ObjectInterface]
+        Tuple[
+            interfaces.objects.ObjectInterface, interfaces.objects.ObjectInterface, int
+        ]
     ]:
-        """Yield (TCP_Server_Info, cifs_ses) for every SMB session of cifs.ko."""
+        """Yield (TCP_Server_Info, cifs_ses, global_secflags) for every SMB session."""
         vmlinux = context.modules[kernel_module_name]
 
         cifs_mod = None
@@ -112,6 +163,15 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             vollog.warning("cifs_tcp_ses_list not found in the cifs.ko symbol table")
             return
 
+        secflags = CIFSSEC_DEF_NTLMSSP_ONLY
+        secflags_addr = cls.find_module_symbol(context, cifs_mod, "global_secflags")
+        if secflags_addr is None:
+            vollog.warning("global_secflags not found; assuming the kernel default")
+        else:
+            secflags = vmlinux.object(
+                object_type="unsigned int", offset=secflags_addr, absolute=True
+            )
+
         # cifs_tcp_ses_list is a plain list_head; use the kernel's list_head type (with extension).
         head = vmlinux.object(object_type="list_head", offset=head_addr, absolute=True)
 
@@ -119,7 +179,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
         ses_type = cifs_table + constants.BANG + "cifs_ses"
         for server in head.to_list(server_type, "tcp_ses_list"):
             for ses in server.smb_ses_list.to_list(ses_type, "smb_ses_list"):
-                yield server, ses
+                yield server, ses, int(secflags)
 
     def _generator(self):
         kernel = self.context.modules[self.config["kernel"]]
@@ -134,8 +194,9 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             class_types={"list_head": extensions.list_head},
         )
         self.context.symbol_space.append(cifs_table)
+        tcon_type = cifs_table.name + constants.BANG + "cifs_tcon"
 
-        for server, ses in self.list_sessions(
+        for server, ses, secflags in self.list_sessions(
             self.context, self.config["kernel"], cifs_table.name
         ):
             try:
@@ -154,6 +215,15 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     cipher_name = CIPHERS[cipher_id][0]
                     c2s = layer.read(ses.smb3encryptionkey.vol.offset, key_len).hex()
                     s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len).hex()
+                server_addr = utility.array_to_string(ses.ip_addr)
+                user = _read_c_string(ses.user_name)
+                domain = _read_c_string(ses.domainName)
+                if isinstance(domain, str) and domain and isinstance(user, str):
+                    user = f"{domain}\\{user}"
+                shares = ",".join(
+                    utility.array_to_string(tcon.tree_name)
+                    for tcon in ses.tcon_list.to_list(tcon_type, "tcon_list")
+                )
             except exceptions.InvalidAddressException as excp:
                 vollog.debug(
                     f"cifs_ses at {ses.vol.offset:#x} unreadable at {excp.invalid_address:#x}"
@@ -164,6 +234,11 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 0,
                 (
                     session_id,
+                    server_addr,
+                    user,
+                    _effective_sectype(server, ses, secflags),
+                    _enum_name(ses.ses_status),
+                    shares,
                     f"{int(server.dialect):#06x}",
                     cipher_name,
                     c2s,
@@ -176,6 +251,11 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
         return renderers.TreeGrid(
             [
                 ("SessionId(LE)", str),
+                ("Server", str),
+                ("User", str),
+                ("Auth", str),
+                ("Status", str),
+                ("Shares", str),
                 ("Dialect", str),
                 ("Cipher", str),
                 ("C2S key", str),
