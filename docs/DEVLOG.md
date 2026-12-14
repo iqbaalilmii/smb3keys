@@ -381,3 +381,32 @@ Bug di tool prioritas 2, ditemukan saat mulai prioritas 4 (kernel 5.15).
   - `bash -n` dan usage text kedua skrip OK.
 - **Verifikasi Iqbal #11** (cukup cek perilaku, tanpa download besar): `smb3keys/tools/make_cifs_isf.sh 6.8.0-149-generic lab/bin/dwarf2json /tmp/x`. Harapan: daftar dua versi, pesan `Run again with UBUNTU_VERSION=…`, exit 2 (`echo $?`).
 
+## 2026-12-14 (commit 26): kernel 5.15 (Ubuntu 22.04) didukung dan teruji (v0.9.0)
+Prioritas 4; syaratnya terpenuhi karena prioritas 3 selesai 14 Des. D: sudah 60 GB, jadi dibuat VM sungguhan, bukan kernel 22.04 yang ditempel di VM 24.04.
+- **Lab** (`research/05` §2.15):
+  - ISO `ubuntu-22.04.5-live-server-amd64.iso`; `SHA256SUMS.gpg` valid (Ubuntu CD Image Automatic Signing Key 2012), hash cocok.
+  - VM `smb3-client-jammy`: 1 vCPU, 2 GB, BIOS, clipboard/drag-and-drop mati. Autoinstall dengan `smb3lab_user_data_jammy` (template lama + blacklist `raid6_pq` di GRUB lewat `late-commands`); instalasi 20 menit, boot pertama normal.
+  - Installer memasang 5.15.0-208, yang tidak punya ISF publik. Jadi dipasang dan di-hold `5.15.0-204-generic` (+ modules, modules-extra), `cifs-utils` 6.14, `tcpdump`; AVML v0.21.0 (hash `e75597dc…4460`).
+  - `CONFIG_KALLSYMS_ALL=y`; NIC NAT dilepas sebelum rekaman.
+- **Rekaman** (internal, `lab/samples-internal/2026-12-14_ubuntu2204-k515-2sessions/`): sama dengan sample publik, yaitu `labshare` AES-128-GCM + `labshare256` AES-256-GCM (`require_gcm_256`, `nosharesock`), tulis/baca, `smbinfo keys`, AVML. `labuser` di server ditambahkan untuk rekaman lalu dihapus lagi.
+- **Yang berubah di kernel 5.15:**
+  - ISF cifs (dibangun dengan tool commit 25): `cifs_ses.status` (belum `ses_status`) dan `cifs_tcon.treeName` (belum `tree_name`).
+  - v0.8.0 menolak ISF ini dengan `missing cifs_ses.ses_status, cifs_tcon.tree_name`. Benar bahwa tidak ada kunci salah yang tercetak, tetapi saran "build a matching ISF" menyesatkan karena ISF-nya sudah benar.
+- **Perubahan plugin (v0.9.0):**
+  - `SES_STATUS` / `TREE_NAME`: nama baru dulu, lalu nama lama; `_member()` memilih yang ada, dan `missing_members()` menerima salah satu.
+  - Pesan baru kalau ISF cocok dengan kernel tetapi member tetap tidak ada: "This cifs.ko version is not supported yet; please report it". Diuji dengan ISF 5.15 yang `treeName`-nya diganti nama.
+  - Kolom Status di 5.15 = `CifsGood` (enum lama).
+- **Uji:**
+  - Cross-check ISF: 1087 tipe / 7715 offset / 0 beda.
+  - 6 dari 6 kunci = `smbinfo`.
+  - tshark **114 dari 114**, 4 file terekstrak.
+  - KDF + CMAC lolos. AES-256: L=256 di memori, Samba L=128; temuan 5.1 juga berlaku di 5.15 (source v5.15 `generate_key()` sama).
+  - Release **2.28.2** (banner 2.28.2) identik dengan develop.
+  - Regresi v0.9.0: sample publik `expected_output.txt` + file kunci byte-identik; Kerberos dan Debian identik dengan v0.8.0.
+  - `ruff` bersih.
+- **Dokumen:** README (tabel offset 3 kernel, tabel kernel teruji, kolom Status/Shares, troubleshooting, validasi, bagian signing), `isf/README.md` (ISF baru + hash), write-up (ringkasan: 3 kernel, 13 sesi, 12 dengan KDF; 3.3; validasi; 5.1; kriteria).
+- **Verifikasi Iqbal #12:**
+  `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ubuntu2204-k515-2sessions/smb3-515.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-5.15.0-204-generic.json.xz`
+  - Perlu ISF kernel `Ubuntu_5.15.0-204-generic_5.15.0-204.214_amd64.json.xz` di `<symbols>/linux/` (sudah ada di `lab/symbols/linux/`).
+  - Harapan: 2 baris, Status `CifsGood`, `AES-128-GCM` dan `AES-256-GCM`, kunci sama dengan `ground_truth_keys.txt`.
+

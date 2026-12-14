@@ -16,7 +16,7 @@ $ eval tshark -r smb3.pcap $(cat out/tshark_args.txt) -Y "'smb2.cmd in {8,9} && 
    ...
 ```
 
-Tested on Ubuntu 24.04 (kernel 6.8.0-149-generic) and Debian 12 (6.1.0-50-amd64), x86-64, Volatility 3 release 2.28.2 and framework 2.29.0 (develop), against Samba 4.19.5 and Windows 11 servers. A public memory sample with the matching capture and ground truth is available (see [The memory sample](#the-memory-sample)).
+Tested on Ubuntu 24.04 (kernel 6.8.0-149-generic), Ubuntu 22.04 (5.15.0-204-generic) and Debian 12 (6.1.0-50-amd64), x86-64, Volatility 3 release 2.28.2 and framework 2.29.0 (develop), against Samba 4.19.5 and Windows 11 servers. A public memory sample with the matching capture and ground truth is available (see [The memory sample](#the-memory-sample)).
 
 ## Contents
 
@@ -137,8 +137,8 @@ vol [-s <symbol dir>] [-p <plugin dir>] [-o <output dir>] -f <memory image> \
 | `User` | `cifs_ses.domainName`, `cifs_ses.user_name` | `DOMAIN\user`, or `user` when there is no domain. For a Kerberos mount this is the mount's `username` (mount.cifs fills in the local user, for example `root`), not the Kerberos principal: `cifs_ses` does not store the principal, which stays in the user's credential cache |
 | `Password` | `cifs_ses.password` | `hidden` unless `--show-secrets` is given |
 | `Auth` | `cifs_ses.sectype`, server flags, `global_secflags` | authentication the kernel actually used (`RawNTLMSSP`, `Kerberos`), computed the same way as the kernel's `smb2_select_sectype()` |
-| `Status` | `cifs_ses.ses_status` | for example `SES_GOOD`, an established session |
-| `Shares` | `cifs_tcon.tree_name` | every share mounted over this session |
+| `Status` | `cifs_ses.ses_status` (`status` on older kernels) | for example `SES_GOOD`, an established session; `CifsGood` on kernels whose member is still called `status`, such as Ubuntu's 5.15 |
+| `Shares` | `cifs_tcon.tree_name` (`treeName` on older kernels) | every share mounted over this session |
 | `Dialect` | `TCP_Server_Info.dialect` | `0x0300`, `0x0302`, `0x0311` are SMB 3.0, 3.0.2, 3.1.1 |
 | `Cipher` | `TCP_Server_Info.cipher_type` | negotiated cipher; `none (0x0)` when no cipher was negotiated |
 | `Session key` | `cifs_ses.auth_key` | the session key as `smbinfo keys` reports it: the 16-byte `Session.SessionKey` of MS-SMB2, or, for SMB 3.1.1 with AES-256, the whole authentication key (`FullSessionKey`, 32 bytes with Kerberos). Wireshark can derive the other keys from a 16-byte session key if the capture contains the login |
@@ -216,14 +216,14 @@ The plugin only reads memory. It writes files only with `--dump`, through Volati
 
 `cifs.ko` is a module, so its structs are not in the kernel ISF. The plugin needs a second ISF for `cifs.ko`, built for the **exact** kernel build of the memory image. Offsets of the same fields move a lot between builds:
 
-| Field | Ubuntu 24.04, 6.8.0-149-generic | Debian 12, 6.1.0-50-amd64 |
-|---|---|---|
-| `sizeof(TCP_Server_Info)` | 1312 | 1712 |
-| `TCP_Server_Info.cipher_type` | 916 | 1432 |
-| `sizeof(cifs_ses)` | 1256 | 1208 |
-| `cifs_ses.Suid` | 160 | 144 |
-| `cifs_ses.auth_key` | 336 | 312 |
-| `cifs_ses.smb3encryptionkey` | 394 | 360 |
+| Field | Ubuntu 24.04, 6.8.0-149-generic | Debian 12, 6.1.0-50-amd64 | Ubuntu 22.04, 5.15.0-204-generic |
+|---|---|---|---|
+| `sizeof(TCP_Server_Info)` | 1312 | 1712 | 1384 |
+| `TCP_Server_Info.cipher_type` | 916 | 1432 | 984 |
+| `sizeof(cifs_ses)` | 1256 | 1208 | 912 |
+| `cifs_ses.Suid` | 160 | 144 | 120 |
+| `cifs_ses.auth_key` | 336 | 312 | 216 |
+| `cifs_ses.smb3encryptionkey` | 394 | 360 | 268 |
 
 Tested so far:
 
@@ -231,8 +231,9 @@ Tested so far:
 |---|---|---|---|---|
 | Ubuntu 24.04.5 | 6.8.0-149-generic | Abyss-W4tcher/volatility3-symbols | `isf/cifs-6.8.0-149-generic.json.xz` | public sample, 2 sessions (AES-128-GCM, AES-256-GCM); private sample against a Windows 11 server |
 | Debian 12.15 | 6.1.0-50-amd64 | Abyss-W4tcher/volatility3-symbols | `isf/cifs-6.1.0-50-amd64.json.xz` | internal samples, 1 and 2 sessions (AES-128-GCM, AES-256-GCM) |
+| Ubuntu 22.04.5 | 5.15.0-204-generic | Abyss-W4tcher/volatility3-symbols | `isf/cifs-5.15.0-204-generic.json.xz` | internal sample, 2 sessions (AES-128-GCM, AES-256-GCM) |
 
-No plugin code had to change for Debian 6.1; only the cifs ISF differs. On both kernels, every key matched `smbinfo keys` and an independent KDF computed from the capture. The provenance and hashes of the two cifs ISFs are in [`isf/README.md`](isf/README.md).
+No plugin code had to change for Debian 6.1; only the cifs ISF differs. Kernel 5.15 needed one change: two members still have their older names there, `cifs_ses.status` (now `ses_status`) and `cifs_tcon.treeName` (now `tree_name`), and the plugin accepts both names. On all three kernels, every key matched `smbinfo keys` and an independent KDF computed from the capture. The provenance and hashes of the cifs ISFs are in [`isf/README.md`](isf/README.md).
 
 The **kernel** ISF is found by Volatility itself, by banner. Put it in Volatility's `symbols/linux/` directory, or pass the directory that contains `linux/` with `-s` (for example `vol -s symbols …`; `-s` adds to the default symbol directories). If it is missing, Volatility stops before the plugin runs, with `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` / `…symbol_table_name`. The **cifs** ISF is always passed explicitly with `--cifs-isf`.
 
@@ -278,6 +279,7 @@ Results of steps 1 and 2 on the debug packages of the tested kernels:
 |---|---|---|---|---|---|
 | `cifs`, Ubuntu 6.8.0-149-generic | Ubuntu 6.8.0-149-generic | 1016 | 7020 | 0 | 0 |
 | `cifs`, Debian 6.1.0-50-amd64 | Debian 6.1.0-50-amd64 | 963 | 6703 | 0 | 0 |
+| `cifs`, Ubuntu 5.15.0-204-generic | Ubuntu 5.15.0-204-generic | 1087 | 7715 | 0 | 0 |
 | `ksmbd`, Ubuntu 6.8.0-149-generic | Ubuntu 6.8.0-149-generic | 1354 | 9390 | 0 | 1: ksmbd's own `struct channel` (24 bytes) vs. an unrelated kernel `struct channel` (248 bytes) |
 | `cifs`, Ubuntu 6.8.0-149-generic (negative control) | Debian 6.1.0-50-amd64 | 929 | 6327 | 1377 offsets, 88 sizes; release not in banner | exit status 1 |
 
@@ -304,6 +306,7 @@ The plugin checks the `--cifs-isf` file before reading any session, and checks e
 | Message | Meaning | What to do |
 |---|---|---|
 | `ERROR: --cifs-isf is not a usable cifs.ko ISF: missing …` | The file is not an ISF of `cifs.ko` (for example the vmlinux ISF was passed). | Build the cifs ISF with `tools/make_cifs_isf.sh`. |
+| `ERROR: The cifs ISF matches kernel <release>, but its cifs.ko lacks members this plugin reads: …` | The ISF is right, but this `cifs.ko` version names a member differently from every version the plugin knows (the plugin already handles the renames between 5.15 and 6.8). | Please report it with the kernel release and the member names from the message. |
 | `ERROR: The cifs ISF was built for kernel X, but this memory image runs kernel Y …` | The ISF comes from another kernel build. Struct offsets differ between builds, so the keys would be wrong. | Build the ISF for kernel `Y` (the message prints the exact command). |
 | `WARNING: The cifs ISF does not record which kernel it was built for …` | The ISF was not made by the current `make_cifs_isf.sh`, so the plugin cannot compare kernel releases. It still runs, with plausibility checks only. | Rebuild with `tools/make_cifs_isf.sh` to get the release check. |
 | `WARNING: Session at … has implausible values …` and `Note: implausible values …` | A session has an unknown dialect, an unknown cipher id, or SessionId 0. This usually means the ISF layout does not match the kernel. | Do not use those keys. Check the ISF. |
@@ -338,10 +341,11 @@ Every recorded session was checked against the plugin's output:
 | private sample | Ubuntu 6.8.0-149-generic | Windows 11 build 26100 | AES-128-GCM | ✅ | not run | ✅ | ✅ |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | ✅ | ✅ | ✅ | ✅ |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ | AES-128 ✅; AES-256: see below |
+| internal sample | Ubuntu 5.15.0-204-generic (22.04) | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ (114 of 114) | AES-128 ✅; AES-256: see below |
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2 and 3.1.1, each AES-128-CCM | ✅ | ✅ | ✅ (181 of 181 encrypted frames) | ✅ |
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM + AES-256-GCM | ✅ | ✅ (AES-256: from all 32 bytes of the key) | ✅ (120 of 120) | AES-128 ✅; AES-256: see below |
 
-The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (a second kernel, other dialects and ciphers, Kerberos).
+The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (other kernels, dialects and ciphers, Kerberos).
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
 
@@ -360,7 +364,7 @@ So always run, for example, `smbinfo keys /mnt/share/somefile`, and check the ke
 
 For sessions whose cipher is **AES-128**, that key reproduces the AES-CMAC signature of the final SESSION_SETUP response on the wire.
 
-For sessions whose cipher is **AES-256**, it does **not**. The kernel's `generate_key()` (`fs/smb/client/smb2transport.c`; v6.8 and current mainline source, and observed on v6.1) picks the KDF length field `L` from the session's cipher for *every* derived key. For an AES-256 session it therefore derives the 16-byte signing key with `L = 256` and keeps the first 16 bytes. The server (Samba 4.19.5 in our lab) derives it with `L = 128`.
+For sessions whose cipher is **AES-256**, it does **not**. The kernel's `generate_key()` (`fs/smb/client/smb2transport.c`, `fs/cifs/smb2transport.c` before 6.4; v6.8 and current mainline source, and observed on v6.1 and v5.15) picks the KDF length field `L` from the session's cipher for *every* derived key. For an AES-256 session it therefore derives the 16-byte signing key with `L = 256` and keeps the first 16 bytes. The server (Samba 4.19.5 in our lab) derives it with `L = 128`.
 
 Which side follows the specification is not clear-cut. MS-SMB2 section 3.1.4.2 (Generating Cryptographic Keys) sets `L` from `Connection.CipherId` alone: *"If Connection.CipherId is AES-256-CCM or AES-256-GCM, 'L' value is initialized to 256."* It makes no exception for the signing key, although `Session.SigningKey` is a 128-bit key. So the kernel follows the literal text, and Samba uses `L = 128`. The current mainline source (v7.4-rc7, December 2026) still behaves like v6.8. A Windows server with an AES-256 cipher was not tested, so which variant Windows uses is open.
 
@@ -375,7 +379,7 @@ Evidence from the public sample (`2026-12-13_samba-final-2sessions`), session `2
 
 The same happens on Debian 12 (kernel 6.1.0-50-amd64, internal sample, session `822620ed00000000`, AES-256-GCM): the in-memory signing key `20f2a90d323d32bab8fb8652e7c56b6d` equals the KDF with L = 256 and does not verify frame 54; the L = 128 key `fc4a0c477075c2b2db337b40e0ed9ccc` does.
 
-A Kerberos session with AES-256-GCM (internal sample, session `c33e81c200000000`) shows the same: the in-memory signing key `1c764d2b64cd8903d26fd13089110802` is the KDF with L = 256 of the first 16 bytes of the session key and does not verify frame 67; the L = 128 key `987f5c357d0ed0c604ef1a815514bc51` does.
+Ubuntu 22.04 with kernel 5.15.0-204-generic (internal sample, session `7cb14f5e00000000`, AES-256-GCM) shows the same: the in-memory signing key `686bd6e595e3f306773a1c30fa5b9b6a` equals the KDF with L = 256 and does not verify frame 52; the L = 128 key `aac9861b6ccc7930157324d42f0accbc` does. So does a Kerberos session with AES-256-GCM (internal sample, session `c33e81c200000000`): the in-memory signing key `1c764d2b64cd8903d26fd13089110802` is the KDF with L = 256 of the first 16 bytes of the session key and does not verify frame 67; the L = 128 key `987f5c357d0ed0c604ef1a815514bc51` does.
 
 The encryption and decryption keys of the same session match the KDF, `smbinfo keys` and the wire: tshark decrypts the session's TCP stream with them. Wireshark decryption only needs those two keys.
 

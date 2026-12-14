@@ -107,7 +107,13 @@ def _read_session_key(layer, ses) -> str:
         return renderers.NotAvailableValue()
 
 
+# Members that were renamed: current name first, then older names. Ubuntu 22.04's
+# 5.15 kernel still has cifs_ses.status and cifs_tcon.treeName.
+SES_STATUS = ("ses_status", "status")
+TREE_NAME = ("tree_name", "treeName")
+
 # Types and members the plugin reads; a cifs ISF without them is the wrong file.
+# A tuple stands for alternative names, one of which must exist.
 REQUIRED_MEMBERS = {
     "TCP_Server_Info": ("tcp_ses_list", "smb_ses_list", "cipher_type", "dialect"),
     "cifs_ses": (
@@ -116,13 +122,13 @@ REQUIRED_MEMBERS = {
         "ip_addr",
         "auth_key",
         "sectype",
-        "ses_status",
+        SES_STATUS,
         "tcon_list",
         "smb3signingkey",
         "smb3encryptionkey",
         "smb3decryptionkey",
     ),
-    "cifs_tcon": ("tcon_list", "tree_name"),
+    "cifs_tcon": ("tcon_list", TREE_NAME),
 }
 # SMB2/3 dialect ids a cifs.ko session can have (fs/smb/common/smb2pdu.h).
 KNOWN_DIALECTS = {0x0202, 0x0210, 0x0300, 0x0302, 0x0311}
@@ -138,6 +144,14 @@ IMPLAUSIBLE_NOTE = (
 
 UAT_FILE_NAME = "smb2_seskey_list"
 TSHARK_ARGS_FILE_NAME = "tshark_args.txt"
+
+
+def _member(obj: interfaces.objects.ObjectInterface, names: Tuple[str, ...]):
+    """The first of several alternative member names that obj has."""
+    for name in names:
+        if obj.has_member(name):
+            return getattr(obj, name)
+    raise AttributeError(f"none of {', '.join(names)}")
 
 
 def smb_session_key(auth_key, dialect: int, cipher_id: int):
@@ -184,7 +198,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 0, 0)
-    _version = (0, 8, 0)
+    _version = (0, 9, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -295,19 +309,30 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
             except exceptions.SymbolError:
                 missing.append(type_name)
                 continue
-            missing.extend(f"{type_name}.{m}" for m in members if m not in present)
+            for member in members:
+                names = member if isinstance(member, tuple) else (member,)
+                if not any(name in present for name in names):
+                    missing.append(f"{type_name}.{'|'.join(names)}")
         return missing
 
     def check_cifs_isf(self, table, release: Optional[str]) -> Optional[str]:
         """Return an error message if the cifs ISF cannot be used, else None."""
         build_hint = HOW_TO_BUILD_ISF.format(release=release or "<kernel release>")
         missing = self.missing_members(table)
-        if missing:
-            return (
-                f"--cifs-isf is not a usable cifs.ko ISF: missing {', '.join(missing[:5])}"
-                f"{' ...' if len(missing) > 5 else ''}. {build_hint}"
-            )
         isf_release = self.isf_kernel_release(table)
+        if missing:
+            names = f"{', '.join(missing[:5])}{' ...' if len(missing) > 5 else ''}"
+            if release is not None and isf_release == release:
+                # The ISF is the right one; this cifs.ko version just names a
+                # member differently from every version the plugin knows.
+                return (
+                    f"The cifs ISF matches kernel {release}, but its cifs.ko lacks "
+                    f"members this plugin reads: {names}. This cifs.ko version is "
+                    "not supported yet; please report it with the kernel release."
+                )
+            return (
+                f"--cifs-isf is not a usable cifs.ko ISF: missing {names}. {build_hint}"
+            )
         if isf_release is None:
             vollog.warning(
                 "The cifs ISF does not record which kernel it was built for, so it "
@@ -460,7 +485,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                 if isinstance(domain, str) and domain and isinstance(user, str):
                     user = f"{domain}\\{user}"
                 shares = ",".join(
-                    utility.array_to_string(tcon.tree_name)
+                    utility.array_to_string(_member(tcon, TREE_NAME))
                     for tcon in ses.tcon_list.to_list(tcon_type, "tcon_list")
                 )
             except exceptions.InvalidAddressException as excp:
@@ -478,7 +503,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     user,
                     password,
                     _effective_sectype(server, ses, secflags),
-                    _enum_name(ses.ses_status),
+                    _enum_name(_member(ses, SES_STATUS)),
                     shares,
                     f"{dialect:#06x}",
                     cipher_name,
