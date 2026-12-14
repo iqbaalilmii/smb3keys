@@ -64,7 +64,7 @@ The data path is short. The plugin finds the `cifs` module in the kernel's modul
 
 A nine-case test matrix (wrong ISF, old ISF, vmlinux passed as cifs ISF, shifted offsets, image without `cifs.ko`, image without sessions, …) gives the expected error or warning in every case.
 
-**3.4 The output has to work in Wireshark as is.** Wireshark's key table wants the session id as on-wire bytes and the fields as bare hex; the quoted form is rejected by tshark 4.2 and 4.6.6 (`Session ID must be 8 bytes long and in hexadecimal`). The plugin prints the session id in that byte order and writes both the derived keys and the session key, so both of Wireshark's decryption paths work: the derived keys even when the capture starts after the login, and the session key when the login is in the capture. Each path was tested, and each session's keys decrypt only that session's TCP stream.
+**3.4 The output has to work in Wireshark as is.** Wireshark's key table wants the session id as on-wire bytes and the fields as bare hex; the quoted form is rejected by tshark 4.2 and 4.6.6 (`Session ID must be 8 bytes long and in hexadecimal`). The plugin prints the session id in that byte order and writes both the derived keys and the session key, so both of Wireshark's decryption paths work: the derived keys even when the capture starts after the login, and the session key when the login is in the capture. Each path was tested, and each session's keys decrypt only that session's TCP stream. Kerberos sessions with AES-256 are the exception, where the key file must leave the session key out (section 5.4).
 
 **3.5 Secrets are handled deliberately.** `cifs.ko` keeps the cleartext password of NTLMSSP mounts. A password is a live credential that often works elsewhere, while the session keys only unlock traffic that was already captured. So the password column shows `hidden` unless the analyst passes `--show-secrets`, and the key files never contain it.
 
@@ -84,8 +84,9 @@ The recorded sessions were checked in up to four ways:
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | all four checks pass |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM, AES-256-GCM | all four checks pass (AES-256 signing key: see 5.1) |
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2, 3.1.1, each AES-128-CCM | all four checks pass |
+| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM, AES-256-GCM | all four checks pass (AES-256 signing key: see 5.1), after the key-file fix of 5.4 |
 
-No plugin code had to change for the second kernel (only the cifs ISF differs), nor for SMB 3.0, 3.0.2 and AES-128-CCM. The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I ran every feature myself on my own Volatility installation before it counted as done (section 8).
+No plugin code had to change for the second kernel (only the cifs ISF differs), nor for SMB 3.0, 3.0.2 and AES-128-CCM. Kerberos needed one fix, in the key file for Wireshark (5.4). The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I ran every feature myself on my own Volatility installation before it counted as done (section 8).
 
 For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the private sample. It reports no session, in both its default and its physical-scan mode, as its documentation says it should for `cifs.ko`. The key bytes are in the image, but not inside the userland talloc structures that plugin looks for. The two plugins cover different SMB implementations and complement each other.
 
@@ -96,6 +97,14 @@ For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the
 **5.2 `smbinfo keys` silently truncates AES-256 keys when run on a directory.** On a directory, such as the mount point, the full-key ioctl fails with `ENOTTY`, and `smbinfo` falls back to the old ioctl, whose fields are 16 bytes. Anyone validating AES-256 keys must run it on a file. This came up while building the ground truth, and the README documents it so that others building test data avoid it.
 
 **5.3 Volatility's `module.get_symbol()` gives up after 4096 symbols, with only a debug-level log message** (section 3.2; `get_symbols_names_and_addresses(max_symbols=4096)` in the Linux symbol extensions, unchanged in release 2.28.2 and in the develop branch as of December 2026). Any plugin that looks up a symbol in a large module, `cifs.ko` among them, gets `None` back. I plan to report this upstream after the contest.
+
+**5.4 A 32-byte Kerberos session key does not fit Wireshark's key table.** With NTLMSSP the session key is always 16 bytes. With Kerberos it is the GSS key, 32 bytes for `aes256-cts-hmac-sha1-96` tickets. For an AES-256 session, SMB 3.1.1 derives the encryption keys from all of it (MS-SMB2 3.2.5.3.1, `Session.FullSessionKey`), and the kernel's `smbinfo keys` prints all 32 bytes. The Linux client itself only does this since mainline commit `5be7a0cef322` (May 2026, marked for stable). Its message says that before it, `sec=krb5` mounts with AES-256 failed. The tested Ubuntu 6.8 kernel behaves like the fixed code.
+
+The first Kerberos run of the plugin showed two problems on the Wireshark side, both in the AES-256 session:
+- Wireshark's `smb2_seskey_list` accepts at most 16 bytes as the session key (4.6.6 and the current source), and tshark stops when a line is longer, so even the other session was not decrypted.
+- Given only the first 16 bytes, Wireshark decrypted none of the AES-256 session's 60 encrypted frames. Its `smb2_generate_decryption_keys()` treats a given key as present only if its 16-byte slot is filled; a 32-byte key sits in the other slot, so Wireshark re-derives the keys from the 16-byte session key and overwrites the correct ones.
+
+Since version 0.8.0, the plugin leaves the session key out of the key file for such sessions. Wireshark then uses the C2S and S2C keys as given, and all 120 encrypted frames of both sessions decrypt. The `Session key` column now shows what `smbinfo keys` shows: the whole key for SMB 3.1.1 with AES-256, the first 16 bytes otherwise. The `Note` column says which. On the NTLMSSP samples the keys and the key files are the same as before the change (the public and the CCM sample: byte-identical output).
 
 ## 6. Why this entry deserves to win
 
@@ -115,13 +124,14 @@ For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the
 
 ## 7. Limitations and future work
 
-- **Not tested yet:** Kerberos authentication, multichannel. The plugin reads the stored keys and does not derive them, so these should work, but that is not yet shown. AES-256-CCM cannot occur, because the kernel client never offers it.
+- **Not tested yet:** multichannel, and Kerberos against a Windows server. AES-256-CCM cannot occur, because the kernel client never offers it.
+- **The Kerberos principal is not in the image's `cifs_ses`.** For a Kerberos mount the `User` column shows the mount's `username` (for example `root`), and the principal stays in the user's credential cache. `cifs_ses.cred_uid` says whose cache was used; showing it would be a small addition.
 - **Multichannel signing keys.** All channels of a session share the encryption and decryption keys, so decryption is not affected, but each extra channel has its own signing key (`cifs_ses.chans[i].signkey`). The plugin reports only the session's primary signing key.
 - **On-wire signing key for AES-256 sessions.** `cifs_ses` also stores the pre-authentication hash (`preauth_sha_hash`, present in the cifs ISF). From it and the session key, the plugin could also compute the `L = 128` signing key that a Samba server uses. Decryption does not need it.
 - **Automatic choice of the cifs ISF.** The plugin already reads the kernel release from the image, so it could pick the matching ISF from a directory of them.
 - **The in-kernel SMB server `ksmbd`** uses its own session structures. Its module ISF already builds and passes the cross-check (section 3.1); a plugin that reads its sessions should recover the server-side keys.
 - **Windows kernel SMB** (the client and server drivers) is a longer-term goal.
-- **Upstream reports after the contest:** the 4096-symbol limit in Volatility, and the disagreement between `cifs.ko` and Samba on the AES-256 signing key (with the question which reading of MS-SMB2 3.1.4.2 is intended).
+- **Upstream reports after the contest:** the 4096-symbol limit in Volatility, the disagreement between `cifs.ko` and Samba on the AES-256 signing key (with the question which reading of MS-SMB2 3.1.4.2 is intended), and Wireshark's handling of 32-byte session keys (5.4).
 
 ## 8. Development process
 

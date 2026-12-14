@@ -134,18 +134,18 @@ vol [-s <symbol dir>] [-p <plugin dir>] [-o <output dir>] -f <memory image> \
 |---|---|---|
 | `SessionId(LE)` | `cifs_ses.Suid` | SMB session id as the 8 bytes appear on the wire (little-endian), which is the form Wireshark's key table expects. Wireshark's packet details show the same session as a number: `8e3747fa00000000` is `Session Id: 0x00000000fa47378e`. |
 | `Server` | `cifs_ses.ip_addr` | server address |
-| `User` | `cifs_ses.domainName`, `cifs_ses.user_name` | `DOMAIN\user`, or `user` when there is no domain |
+| `User` | `cifs_ses.domainName`, `cifs_ses.user_name` | `DOMAIN\user`, or `user` when there is no domain. For a Kerberos mount this is the mount's `username` (mount.cifs fills in the local user, for example `root`), not the Kerberos principal: `cifs_ses` does not store the principal, which stays in the user's credential cache |
 | `Password` | `cifs_ses.password` | `hidden` unless `--show-secrets` is given |
 | `Auth` | `cifs_ses.sectype`, server flags, `global_secflags` | authentication the kernel actually used (`RawNTLMSSP`, `Kerberos`), computed the same way as the kernel's `smb2_select_sectype()` |
 | `Status` | `cifs_ses.ses_status` | for example `SES_GOOD`, an established session |
 | `Shares` | `cifs_tcon.tree_name` | every share mounted over this session |
 | `Dialect` | `TCP_Server_Info.dialect` | `0x0300`, `0x0302`, `0x0311` are SMB 3.0, 3.0.2, 3.1.1 |
 | `Cipher` | `TCP_Server_Info.cipher_type` | negotiated cipher; `none (0x0)` when no cipher was negotiated |
-| `Session key` | `cifs_ses.auth_key` | session key from authentication; Wireshark can derive the other keys from it if the capture contains the login |
+| `Session key` | `cifs_ses.auth_key` | the session key as `smbinfo keys` reports it: the 16-byte `Session.SessionKey` of MS-SMB2, or, for SMB 3.1.1 with AES-256, the whole authentication key (`FullSessionKey`, 32 bytes with Kerberos). Wireshark can derive the other keys from a 16-byte session key if the capture contains the login |
 | `C2S key` | `cifs_ses.smb3encryptionkey` | key of client-to-server messages (the client encrypts with it): 16 bytes for AES-128, 32 for AES-256 |
 | `S2C key` | `cifs_ses.smb3decryptionkey` | key of server-to-client messages |
 | `Signing key` | `cifs_ses.smb3signingkey` | as stored in memory; see the `Note` for AES-256 sessions |
-| `Note` | | the AES-256 signing key note, or a warning that the values are implausible |
+| `Note` | | notes on a Kerberos key longer than 16 bytes and on the AES-256 signing key, or a warning that the values are implausible |
 
 Add `-r pretty` for aligned columns.
 
@@ -158,7 +158,7 @@ Add `-r pretty` for aligned columns.
 | Path | What you enter | When it works |
 |---|---|---|
 | **Derived keys** | `SessionId`, empty session key, `S2C key`, `C2S key` | Always, even if the capture starts **after** the login: no handshake needed. |
-| **Session key** | `SessionId`, `Session key`, empty S2C/C2S | Only if the capture contains the **NEGOTIATE and SESSION_SETUP** exchange of that session. For SMB 3.1.1, Wireshark needs those packets to compute the pre-authentication hash and derive the keys itself. |
+| **Session key** | `SessionId`, `Session key`, empty S2C/C2S | Only if the capture contains the **NEGOTIATE and SESSION_SETUP** exchange of that session. For SMB 3.1.1, Wireshark needs those packets to compute the pre-authentication hash and derive the keys itself. Not for Kerberos sessions with AES-256: Wireshark accepts at most 16 bytes there, and these sessions derive their keys from 32. |
 
 Both paths were tested on the public sample (AES-128-GCM and AES-256-GCM against Samba 4.19.5), the private sample (AES-128-GCM against Windows 11 build 26100) and a Debian sample (AES-128-GCM). Each path decrypted the same packets, and each session's keys decrypt only that session's TCP stream.
 
@@ -171,7 +171,7 @@ With `--dump` the plugin also writes two files to the Volatility output director
 | `smb2_seskey_list` | one line per session: `SessionId,SessionKey,S2C,C2S` (bare hex, no quotes) | copy into your Wireshark profile directory (Linux: `~/.config/wireshark/`), or import it in *Preferences → Protocols → SMB2 → Secret session keys* |
 | `tshark_args.txt` | one `-o "uat:smb2_seskey_list:…"` per session | `eval tshark -r capture.pcap $(cat tshark_args.txt)` |
 
-Each line carries both the session key and the derived keys, so the same file works for both decryption paths above. **Passwords are never written to these files**, even with `--show-secrets`.
+Each line carries both the session key and the derived keys, so the same file works for both decryption paths above. The one exception is a Kerberos session with AES-256, whose session key is the 32-byte `FullSessionKey`: its line leaves the session key empty. Wireshark (4.6.6, and the current source) rejects a session key longer than 16 bytes, and tshark then stops before reading the capture (exit status 1). With the first 16 bytes instead, Wireshark re-derives the AES-256 keys from them and overwrites the given ones: 0 of the session's 60 encrypted frames decrypt. Without a session key it uses the derived keys as given: 60 of 60. **Passwords are never written to these files**, even with `--show-secrets`.
 
 ```
 mkdir -p out
@@ -287,7 +287,8 @@ Only the ISF steps have been tried on a second module (`ksmbd`); no plugin reads
 - **The kernel must be built with `CONFIG_KALLSYMS_ALL=y`.** Without it, the kernel drops the module's data symbols, including `cifs_tcp_ses_list`, from the module's symbol table after loading (`is_core_symbol()` in `kernel/module/kallsyms.c`), and the plugin reports that the list was not found.
 - **It needs the cifs ISF of the exact kernel build**, and building one needs the distribution's kernel debug package (or a `cifs.ko` with debug info).
 - **Only sessions that exist at acquisition time.** When the last mount of a session goes away, the kernel frees the session in `sesInfoFree()` with `kfree_sensitive()`, which zeroes the memory, keys included.
-- **Tested:** SMB 3.0, 3.0.2 and 3.1.1, NTLMSSP (password) authentication, AES-128-CCM, AES-128-GCM and AES-256-GCM, sealed mounts, Samba 4.19.5 and Windows 11 (build 26100) servers. **Not tested yet:** Kerberos authentication, multichannel. AES-256-CCM does not occur: the kernel client never offers it (`build_encrypt_ctxt()` in `fs/smb/client/smb2pdu.c` offers AES-128-GCM and AES-128-CCM, and AES-256-GCM when it is enabled).
+- **Tested:** SMB 3.0, 3.0.2 and 3.1.1, NTLMSSP (password) and Kerberos (`sec=krb5`, Samba 4.19.5 AD DC, `aes256-cts-hmac-sha1-96` tickets) authentication, AES-128-CCM, AES-128-GCM and AES-256-GCM, sealed mounts, Samba 4.19.5 and Windows 11 (build 26100) servers. **Not tested yet:** multichannel, and Kerberos against a Windows server. AES-256-CCM does not occur: the kernel client never offers it (`build_encrypt_ctxt()` in `fs/smb/client/smb2pdu.c` offers AES-128-GCM and AES-128-CCM, and AES-256-GCM when it is enabled).
+- **Kerberos with AES-256 needs a recent kernel fix.** Mainline commit `5be7a0cef322` (May 2026, marked for stable) makes the client derive the AES-256 keys from the 32-byte `FullSessionKey`. Its message says that without it, mounts with `sec=krb5` and `require_gcm_256` failed, so such kernels have no session to recover. The tested Ubuntu 6.8.0-149 kernel behaves like the fixed code: the mount works, `smbinfo keys` prints a 32-byte session key, and the keys equal the KDF over all 32 bytes.
 - **Multichannel:** all channels of a session share the encryption and decryption keys, so decryption is not affected, but each extra channel has its own signing key (`cifs_ses.chans[i].signkey`, per the comment in `generate_smb3signingkey()`). The plugin reports the session's primary signing key only.
 - **The signing key of AES-256 sessions** is reported as it is in memory. It does not verify the signatures of a Samba 4.19.5 server, which derives that key differently (see [Validation](#validation)). Decryption does not need it.
 - **Out of scope:** userland SMB clients and servers (`smbclient`, `smbd`; see FKIE's `linux.smbkeys`), and the in-kernel SMB server `ksmbd`.
@@ -334,8 +335,9 @@ Every recorded session was checked against the plugin's output:
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | ✅ | ✅ | ✅ | ✅ |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ | AES-128 ✅; AES-256: see below |
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2 and 3.1.1, each AES-128-CCM | ✅ | ✅ | ✅ (181 of 181 encrypted frames) | ✅ |
+| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM + AES-256-GCM | ✅ | ✅ (AES-256: from all 32 bytes of the key) | ✅ (120 of 120) | AES-128 ✅; AES-256: see below |
 
-The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (a second kernel, other dialects and ciphers).
+The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (a second kernel, other dialects and ciphers, Kerberos).
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
 
@@ -368,6 +370,8 @@ Evidence from the public sample (`2026-12-13_samba-final-2sessions`), session `2
 | key that verifies Samba's signature | SP800-108 KDF (session key from `smbinfo`, preauth hash from the pcap) with **L = 128** | `bf14e76dc4e9c10f2836a0ce469ae303` | AES-CMAC of frame 53 = `f1863c72…72cc` on the wire |
 
 The same happens on Debian 12 (kernel 6.1.0-50-amd64, internal sample, session `822620ed00000000`, AES-256-GCM): the in-memory signing key `20f2a90d323d32bab8fb8652e7c56b6d` equals the KDF with L = 256 and does not verify frame 54; the L = 128 key `fc4a0c477075c2b2db337b40e0ed9ccc` does.
+
+A Kerberos session with AES-256-GCM (internal sample, session `c33e81c200000000`) shows the same: the in-memory signing key `1c764d2b64cd8903d26fd13089110802` is the KDF with L = 256 of the first 16 bytes of the session key and does not verify frame 67; the L = 128 key `987f5c357d0ed0c604ef1a815514bc51` does.
 
 The encryption and decryption keys of the same session match the KDF, `smbinfo keys` and the wire: tshark decrypts the session's TCP stream with them. Wireshark decryption only needs those two keys.
 

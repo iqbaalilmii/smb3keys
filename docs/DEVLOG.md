@@ -316,3 +316,48 @@ Bagian non-Kerberos dari prioritas 3.
   `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ccm-3sessions/smb3-ccm.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
   Harapan: 3 baris, dialek `0x0300`, `0x0302`, `0x0311`, cipher `AES-128-CCM`. Kolom Session key, C2S key, S2C key sama dengan `Session Key`, `ServerIn  Key`, `ServerOut key` di `ground_truth_keys.txt` folder yang sama.
 
+## 2026-12-14 (commit 24): Kerberos teruji; perbaikan file kunci Wireshark untuk FullSessionKey (v0.8.0)
+Bagian Kerberos dari prioritas 3. Selesai pada 14 Des, jauh sebelum time-box 18 Des malam.
+- **Lab:**
+  - Disk D: tinggal ±9,6 GB, jadi VM server tidak di-clone. Diambil snapshot VirtualBox `pre-addc` sebelum server diubah.
+  - Server dijadikan **Samba AD DC** 4.19.5: realm `LAB.TEST`, domain `LAB`, DNS internal. Paket `samba-ad-dc`, `winbind`, `krb5-user` diunduh di WSL dari arsip Ubuntu (index ditandatangani, dicek dengan keyring Ubuntu dari VM), lalu dipasang dengan `dpkg -i`; VM tetap tanpa internet.
+  - Ada share `krbshare` (enkripsi wajib), dan user domain `kerbuser`.
+  - Dua password baru, `Lab-DC-Admin-2026!` dan `Lab-Krb5-User-2026!`, sejak awal dianggap **publik**.
+  - Client: `/etc/krb5.conf` realm `LAB.TEST`, entri `/etc/hosts`, `kinit kerbuser` (ticket `aes256-cts-hmac-sha1-96`).
+  - Rekaman `lab/samples-internal/2026-12-14_krb5-2sessions/` (internal): tcpdump port 445 + 88, mount `sec=krb5,cruid=0,seal` AES-128-GCM lalu AES-256-GCM (`require_gcm_256=Y`, `nosharesock`), tulis/baca file, `smbinfo keys`, AVML.
+- **Bug yang ditemukan:**
+  - Kerberos memberi session key **32 byte**. Untuk sesi AES-256, kernel memakai seluruhnya (FullSessionKey) untuk C2S/S2C; ini perilaku commit mainline `5be7a0cef322` (Mei 2026, `Cc: stable`), dan Ubuntu 6.8.0-149 jelas membawanya.
+  - Wireshark/tshark 4.6.6 menolak Session Key > 16 byte dan **berhenti** (exit 1), jadi sesi lain pun tidak terdekripsi (0 dari 120 frame).
+  - Dengan 16 byte pertama, sesi AES-256 tetap 0 dari 60 frame: `smb2_generate_decryption_keys()` menganggap kunci eksplisit 32 byte "tidak ada" (hanya slot 16 byte yang dicek), lalu menurunkan ulang dari session key 16 byte dan menimpa kunci yang benar.
+  - Tanpa session key: 60 dari 60.
+  - Dengan NTLM masalah ini tidak terlihat, karena kunci hasil turunan ulang Wireshark kebetulan sama dengan kunci yang benar.
+- **Perbaikan (plugin v0.8.0):**
+  - `smb_session_key()`: kolom Session key = apa yang dicetak `smbinfo keys` (`cifs_dump_full_key()` mainline). Isinya seluruh kunci untuk SMB 3.1.1 + AES-256, dan 16 byte pertama (SessionKey) untuk lainnya. Note menjelaskan kalau kunci autentikasi lebih panjang.
+  - `uat_line()`: session key > 16 byte dikosongkan di file kunci.
+- **Uji:**
+  - Kerberos: kedua sesi `Auth = Kerberos`; ground truth `smbinfo` cocok.
+  - tshark: **120 dari 120**.
+  - `kdf_check.py` (sekarang memakai data TCP hasil reassembly, karena AP-REQ lebih besar dari satu segmen; signing dari 16 byte pertama): C2S/S2C AES-256 = KDF dari **32 byte**.
+  - Signing AES-128 cocok dengan CMAC. AES-256: kunci di memori = L=256, Samba menandatangani dengan L=128 (temuan 5.1 juga berlaku untuk Kerberos).
+  - Regresi:
+    - sample publik: `expected_output.txt` dan file kunci byte-identik;
+    - CCM: identik dengan v0.7.1;
+    - Debian: kunci dan file kunci identik dengan output 13 Des, 102 dari 102 terdekripsi.
+  - Volatility **release 2.28.2**: output Kerberos identik dengan develop.
+    - Catatan jujur: run 2.28.2 pertama ternyata memakai develop, karena `python -I` tidak memasukkan direktori `vol.py` ke `sys.path` (banner 2.29.0). Diulang dengan `PYTHONPATH` worktree; banner 2.28.2.
+  - `ruff` bersih.
+- **Kolom User untuk Kerberos = `root`**: itu `username` dari mount; `cifs_ses` tidak menyimpan principal (cek `struct cifs_ses` v6.8). Didokumentasikan; menampilkan `cred_uid` masuk future work.
+- **Restore lab:**
+  - Snapshot `pre-addc` di-restore, lalu `smb.conf` final dikembalikan (`SMB3_11`, AES-128/256-GCM); `labuser` dihapus lagi (`pdbedit -L` kosong); `winbind` dilepas; snapshot di-merge.
+  - Yang tersisa: file fiktif `ccm*.txt` di share server; `krb5.conf`, entri hosts, `krb5-user`, dan file rekaman di `/root/lab-ccm`, `/root/lab-krb5` di VM client (tidak memengaruhi sample publik yang sudah direkam).
+- **Verifikasi Iqbal #10** (dari `/mnt/d/ctf/Vol3-Plugin-Contest`):
+  ```
+  mkdir -p out-krb
+  vol3 -o out-krb -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_krb5-2sessions/smb3-krb5.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz --dump
+  eval tshark -r lab/samples-internal/2026-12-14_krb5-2sessions/smb3-krb5.pcap $(cat out-krb/tshark_args.txt) -Y "'smb2.header.transform.nonce && smb2.cmd'" | wc -l
+  ```
+  Harapan:
+  - 2 baris `Kerberos`; Session key sesi AES-256 64 hex (32 byte), sesi AES-128 32 hex (sama dengan `smbinfo`);
+  - baris `c33e81c200000000` di `out-krb/smb2_seskey_list` berbentuk `c33e81c200000000,,…` (session key kosong);
+  - perintah tshark mencetak `120`.
+

@@ -85,8 +85,18 @@ AES256_SIGNING_NOTE = (
 )
 
 
+# MS-SMB2 Session.SessionKey is the first 16 bytes of the authentication key.
+# Wireshark's smb2_seskey_list accepts at most 16 bytes in its Session Key field.
+SESSION_KEY_LEN = 16
+SMB311 = 0x0311
+
+
 def _read_session_key(layer, ses) -> str:
-    """cifs_ses.auth_key.response[0:auth_key.len] as hex, or N/A."""
+    """cifs_ses.auth_key.response[0:auth_key.len] as hex, or N/A.
+
+    NTLMSSP gives 16 bytes; Kerberos gives the GSS session key (32 bytes with
+    aes256-cts-hmac-sha1-96).
+    """
     length = int(ses.auth_key.len)
     pointer = ses.auth_key.response
     if not pointer or not 0 < length <= MAX_SESSION_KEY_LEN:
@@ -130,12 +140,40 @@ UAT_FILE_NAME = "smb2_seskey_list"
 TSHARK_ARGS_FILE_NAME = "tshark_args.txt"
 
 
+def smb_session_key(auth_key, dialect: int, cipher_id: int):
+    """The session key as the kernel reports it with CIFS_DUMP_FULL_KEY (smbinfo keys).
+
+    Returns (key, note). For SMB 3.1.1 with AES-256-CCM/GCM the kernel derives the
+    encryption keys from the whole authentication key (MS-SMB2 FullSessionKey);
+    otherwise SMB uses its first 16 bytes (Session.SessionKey). Only Kerberos
+    gives a key longer than 16 bytes.
+    """
+    if not isinstance(auth_key, str) or len(auth_key) <= 2 * SESSION_KEY_LEN:
+        return auth_key, ""
+    full_bytes = len(auth_key) // 2
+    if dialect == SMB311 and cipher_id in (3, 4):
+        return auth_key, (
+            f"session key is the {full_bytes}-byte FullSessionKey; the key file "
+            "gives Wireshark only the C2S/S2C keys"
+        )
+    return auth_key[: 2 * SESSION_KEY_LEN], (
+        f"authentication key is {full_bytes} bytes; "
+        f"SMB uses the first {SESSION_KEY_LEN} (SessionKey)"
+    )
+
+
 def uat_line(session_id: str, session_key, s2c, c2s) -> str:
     """One Wireshark 'SMB2 secret session keys' record: id,seskey,s2ckey,c2skey.
 
     Fields are bare hex (no quotes); an unknown field is left empty. The same
     text works as a line in the profile file and after "-o uat:smb2_seskey_list:".
     """
+    if isinstance(session_key, str) and len(session_key) > 2 * SESSION_KEY_LEN:
+        # A FullSessionKey (Kerberos with AES-256). Wireshark accepts at most 16
+        # bytes here, and whenever a Session Key is given it re-derives the AES-256
+        # keys from it, overwriting the explicit ones: wrong for a 32-byte
+        # FullSessionKey. Without it, Wireshark uses the C2S/S2C keys as given.
+        session_key = ""
     fields = [session_id] + [
         v if isinstance(v, str) else "" for v in (session_key, s2c, c2s)
     ]
@@ -146,7 +184,7 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
     _required_framework_version = (2, 0, 0)
-    _version = (0, 7, 1)
+    _version = (0, 8, 0)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -386,9 +424,15 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
                     cipher_name = CIPHERS[cipher_id][0]
                     c2s = layer.read(ses.smb3encryptionkey.vol.offset, key_len).hex()
                     s2c = layer.read(ses.smb3decryptionkey.vol.offset, key_len).hex()
-                session_key = _read_session_key(layer, ses)
-                note = AES256_SIGNING_NOTE if key_len == 32 else ""
                 dialect = int(server.dialect)
+                session_key, key_note = smb_session_key(
+                    _read_session_key(layer, ses), dialect, cipher_id
+                )
+                note = "; ".join(
+                    n
+                    for n in (key_note, AES256_SIGNING_NOTE if key_len == 32 else "")
+                    if n
+                )
                 if (
                     dialect not in KNOWN_DIALECTS
                     or not 0 <= cipher_id <= 4
