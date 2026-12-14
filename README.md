@@ -139,7 +139,7 @@ vol [-s <symbol dir>] [-p <plugin dir>] [-o <output dir>] -f <memory image> \
 | `Auth` | `cifs_ses.sectype`, server flags, `global_secflags` | authentication the kernel actually used (`RawNTLMSSP`, `Kerberos`), computed the same way as the kernel's `smb2_select_sectype()` |
 | `Status` | `cifs_ses.ses_status` | for example `SES_GOOD`, an established session |
 | `Shares` | `cifs_tcon.tree_name` | every share mounted over this session |
-| `Dialect` | `TCP_Server_Info.dialect` | `0x0311` is SMB 3.1.1 |
+| `Dialect` | `TCP_Server_Info.dialect` | `0x0300`, `0x0302`, `0x0311` are SMB 3.0, 3.0.2, 3.1.1 |
 | `Cipher` | `TCP_Server_Info.cipher_type` | negotiated cipher; `none (0x0)` when no cipher was negotiated |
 | `Session key` | `cifs_ses.auth_key` | session key from authentication; Wireshark can derive the other keys from it if the capture contains the login |
 | `C2S key` | `cifs_ses.smb3encryptionkey` | key of client-to-server messages (the client encrypts with it): 16 bytes for AES-128, 32 for AES-256 |
@@ -287,7 +287,7 @@ Only the ISF steps have been tried on a second module (`ksmbd`); no plugin reads
 - **The kernel must be built with `CONFIG_KALLSYMS_ALL=y`.** Without it, the kernel drops the module's data symbols, including `cifs_tcp_ses_list`, from the module's symbol table after loading (`is_core_symbol()` in `kernel/module/kallsyms.c`), and the plugin reports that the list was not found.
 - **It needs the cifs ISF of the exact kernel build**, and building one needs the distribution's kernel debug package (or a `cifs.ko` with debug info).
 - **Only sessions that exist at acquisition time.** When the last mount of a session goes away, the kernel frees the session in `sesInfoFree()` with `kfree_sensitive()`, which zeroes the memory, keys included.
-- **Tested:** SMB 3.1.1, NTLMSSP (password) authentication, AES-128-GCM and AES-256-GCM, sealed mounts, Samba 4.19.5 and Windows 11 (build 26100) servers. **Not tested yet:** Kerberos authentication, SMB 3.0 and 3.0.2, the AES-CCM ciphers, multichannel.
+- **Tested:** SMB 3.0, 3.0.2 and 3.1.1, NTLMSSP (password) authentication, AES-128-CCM, AES-128-GCM and AES-256-GCM, sealed mounts, Samba 4.19.5 and Windows 11 (build 26100) servers. **Not tested yet:** Kerberos authentication, multichannel. AES-256-CCM does not occur: the kernel client never offers it (`build_encrypt_ctxt()` in `fs/smb/client/smb2pdu.c` offers AES-128-GCM and AES-128-CCM, and AES-256-GCM when it is enabled).
 - **Multichannel:** all channels of a session share the encryption and decryption keys, so decryption is not affected, but each extra channel has its own signing key (`cifs_ses.chans[i].signkey`, per the comment in `generate_smb3signingkey()`). The plugin reports the session's primary signing key only.
 - **The signing key of AES-256 sessions** is reported as it is in memory. It does not verify the signatures of a Samba 4.19.5 server, which derives that key differently (see [Validation](#validation)). Decryption does not need it.
 - **Out of scope:** userland SMB clients and servers (`smbclient`, `smbd`; see FKIE's `linux.smbkeys`), and the in-kernel SMB server `ksmbd`.
@@ -323,7 +323,7 @@ Every recorded session was checked against the plugin's output:
 | Check | How |
 |---|---|
 | Ground truth | `smbinfo keys <file>` on the live client, just before acquisition |
-| Independent derivation | SP800-108 KDF (HMAC-SHA256) of the session key with the SMB 3.1.1 pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages) |
+| Independent derivation | SP800-108 KDF (HMAC-SHA256) of the session key. SMB 3.1.1: with the pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages). SMB 3.0 and 3.0.2: with the fixed labels of MS-SMB2 3.2.5.3.1 (`SMB2AESCCM` with `ServerIn ` / `ServerOut`, `SMB2AESCMAC` with `SmbSign`) |
 | The keys decrypt | tshark decrypts each session's TCP stream with only that session's keys |
 | Signing key | AES-CMAC of the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`) |
 
@@ -333,8 +333,9 @@ Every recorded session was checked against the plugin's output:
 | private sample | Ubuntu 6.8.0-149-generic | Windows 11 build 26100 | AES-128-GCM | ✅ | not run | ✅ | ✅ |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | ✅ | ✅ | ✅ | ✅ |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ | AES-128 ✅; AES-256: see below |
+| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2 and 3.1.1, each AES-128-CCM | ✅ | ✅ | ✅ (181 of 181 encrypted frames) | ✅ |
 
-The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made to test a second kernel.
+The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (a second kernel, other dialects and ciphers).
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
 

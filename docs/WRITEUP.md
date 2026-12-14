@@ -73,7 +73,7 @@ A nine-case test matrix (wrong ISF, old ISF, vmlinux passed as cifs ISF, shifted
 The recorded sessions were checked in up to four ways:
 
 1. **Ground truth:** `smbinfo keys <file>` on the live client, just before the memory image was taken.
-2. **Independent derivation:** a separate implementation of the SMB 3.1.1 key derivation (SP800-108 KDF with HMAC-SHA256), fed with the session key and with the pre-authentication hash recomputed from the captured NEGOTIATE and SESSION_SETUP messages. Its output is compared with the plugin's.
+2. **Independent derivation:** a separate implementation of the SMB 3.x key derivation (SP800-108 KDF with HMAC-SHA256), fed with the session key and, for SMB 3.1.1, with the pre-authentication hash recomputed from the captured NEGOTIATE and SESSION_SETUP messages (SMB 3.0 and 3.0.2 use fixed labels instead). Its output is compared with the plugin's.
 3. **Decryption:** tshark decrypts each session's TCP stream with only that session's keys.
 4. **Signing:** an AES-CMAC over the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`).
 
@@ -83,8 +83,9 @@ The recorded sessions were checked in up to four ways:
 | private sample | Ubuntu 6.8.0-149-generic | Windows 11 build 26100 | AES-128-GCM | ground truth, decryption and signing pass; KDF not run |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | all four checks pass |
 | internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM, AES-256-GCM | all four checks pass (AES-256 signing key: see 5.1) |
+| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2, 3.1.1, each AES-128-CCM | all four checks pass |
 
-No plugin code had to change for the second kernel; only the cifs ISF differs. The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I ran every feature myself on my own Volatility installation before it counted as done (section 8).
+No plugin code had to change for the second kernel (only the cifs ISF differs), nor for SMB 3.0, 3.0.2 and AES-128-CCM. The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I ran every feature myself on my own Volatility installation before it counted as done (section 8).
 
 For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the private sample. It reports no session, in both its default and its physical-scan mode, as its documentation says it should for `cifs.ko`. The key bytes are in the image, but not inside the userland talloc structures that plugin looks for. The two plugins cover different SMB implementations and complement each other.
 
@@ -114,7 +115,7 @@ For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the
 
 ## 7. Limitations and future work
 
-- **Not tested yet:** Kerberos authentication, SMB 3.0 and 3.0.2, the AES-CCM ciphers, multichannel. The plugin reads the stored keys and does not derive them, so these should work, but that is not yet shown.
+- **Not tested yet:** Kerberos authentication, multichannel. The plugin reads the stored keys and does not derive them, so these should work, but that is not yet shown. AES-256-CCM cannot occur, because the kernel client never offers it.
 - **Multichannel signing keys.** All channels of a session share the encryption and decryption keys, so decryption is not affected, but each extra channel has its own signing key (`cifs_ses.chans[i].signkey`). The plugin reports only the session's primary signing key.
 - **On-wire signing key for AES-256 sessions.** `cifs_ses` also stores the pre-authentication hash (`preauth_sha_hash`, present in the cifs ISF). From it and the session key, the plugin could also compute the `L = 128` signing key that a Samba server uses. Decryption does not need it.
 - **Automatic choice of the cifs ISF.** The plugin already reads the kernel release from the image, so it could pick the matching ISF from a directory of them.

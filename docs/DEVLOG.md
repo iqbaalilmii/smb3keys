@@ -298,3 +298,21 @@ Prioritas 2 dari rencana yang Iqbal setujui: menonjolkan kontribusi yang lebih u
   `python3 smb3keys/tools/check_module_isf.py smb3keys/isf/cifs-6.8.0-149-generic.json.xz <symbols>/linux/Ubuntu_6.8.0-149-generic_6.8.0-149.149_amd64.json.xz`
   Harapan: `release 6.8.0-149-generic found…` dan `shared types 1016, field offsets compared 7020, offset differences 0, size differences 0`, exit 0.
 
+## 2026-12-14 (commit 23): SMB 3.0, 3.0.2 dan AES-128-CCM teruji (tanpa perubahan kode)
+Bagian non-Kerberos dari prioritas 3.
+- **Rekaman** (internal, `lab/samples-internal/2026-12-14_ccm-3sessions/`):
+  - Server Samba sementara diubah ke `server min protocol = SMB3_00` dan `server smb3 encryption algorithms = AES-128-CCM`; `labuser` ditambahkan lagi.
+  - Tiga mount sealed di client Ubuntu 6.8: `vers=3.0`, `vers=3.0.2` (`nosharesock`), `vers=3.1.1` (`nosharesock`). Lalu baca/tulis file, `smbinfo keys` pada file, AVML, stop tcpdump.
+  - Sesudahnya server dikembalikan ke konfigurasi final (`SMB3_11`, GCM) dan `labuser` dihapus lagi (lihat commit 24, langkah restore).
+- **Hasil uji:**
+  - Plugin v0.7.1 tanpa perubahan: 3 sesi, dialek `0x0300` / `0x0302` / `0x0311`, semuanya `AES-128-CCM`.
+  - Ground truth: 9 dari 9 kunci (session, ServerIn, ServerOut) sama dengan `smbinfo keys`.
+  - tshark (4.6.6): **181 dari 181** frame terenkripsi didekripsi (62 + 62 + 57), 0 tanpa kunci; 6 file terekstrak.
+  - KDF independen: `lab/validation/kdf_check.py` diperluas untuk SMB 3.0/3.0.2 (label tetap `SMB2AESCCM`+`ServerIn `/`ServerOut`, `SMB2AESCMAC`+`SmbSign`, tanpa preauth hash). Semua cocok.
+  - CMAC respons SESSION_SETUP final cocok untuk ketiga sesi.
+- **Fakta dari source:** `build_encrypt_ctxt()` (v6.8 dan mainline) tidak pernah menawarkan AES-256-CCM, jadi cipher itu ditulis "tidak terjadi", bukan "belum diuji".
+- **Sample tetap internal:** leak scan belum dijalankan (2 GB, berat). Sample tidak akan dibagikan.
+- **Verifikasi Iqbal #9:**
+  `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ccm-3sessions/smb3-ccm.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
+  Harapan: 3 baris, dialek `0x0300`, `0x0302`, `0x0311`, cipher `AES-128-CCM`. Kolom Session key, C2S key, S2C key sama dengan `Session Key`, `ServerIn  Key`, `ServerOut key` di `ground_truth_keys.txt` folder yang sama.
+
