@@ -168,3 +168,36 @@ Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `g
   - `ruff check` dan `ruff format --check` dengan konfigurasi upstream lolos;
   - `vol -p plugins linux.smb3keys.Smb3Keys -h` memuat plugin.
 - **Perintah verifikasi untuk Iqbal:** tidak ada, karena perilaku tidak berubah. Cukup cek baris 1 `LICENSE` dan baris 1–2 file plugin.
+
+## 2026-12-14 (commit 18): README final, dan ISF cifs yang sudah diuji di `isf/`
+- **Apa:**
+  - README ditulis ulang menjadi versi final:
+    - ringkasan dengan contoh sebelum/sesudah dekripsi;
+    - *Quick start* memakai sample publik;
+    - instalasi, serta tabel opsi dan kolom output (asal field di `cifs.ko` + artinya);
+    - *How it works* (diagram traversal) dan *Limitations*;
+    - *Validation* dengan matriks 4 image × 4 cek;
+    - *The memory sample*, *Related work*, *Development process*.
+  - Isi bagian lama (dekripsi, `--dump`, `--show-secrets`, troubleshooting, tested kernels, temuan validasi) dipertahankan.
+  - `isf/`: ISF `cifs.ko` untuk kedua kernel yang diuji, plus `isf/README.md` (paket sumber, SHA256 `cifs.ko` debug, SHA256 ISF, cara memeriksa ulang).
+- **Kenapa:**
+  - Keputusan Iqbal 14 Des: lanjut ke tahap dokumentasi.
+  - ISF dimasukkan ke repo supaya juri bisa menjalankan plugin pada sample tanpa membangun ISF sendiri (paket debug Ubuntu ±1,7 GB).
+- **Uji:**
+  - *Walkthrough* Quick start di direktori bersih: ISF kernel dari URL Abyss (SHA256 sama dengan salinan lokal, `44a48339…`), ISF cifs dari `isf/`.
+    - **Temuan:** Volatility menolak `-o out` kalau direktorinya belum ada (`vol: error: The output directory specified does not exist`). Karena itu README sekarang memuat `mkdir -p out`, ditambah satu baris troubleshooting.
+    - Setelah itu: 2 sesi, 105 detik, dua file key. Perintah tshark di README menghasilkan 4 baris Read/Write; `--export-objects` menghasilkan 4 file yang isinya sama dengan file di share.
+  - Angka simbol di README diukur langsung, tidak diambil dari simulasi. Plugin uji sekali pakai (di scratchpad, tidak masuk repo) pada sample publik:
+    - `cifs.ko` punya **6950** simbol runtime;
+    - `cifs_tcp_ses_list` ada di indeks **5286**;
+    - `module.get_symbol("cifs_tcp_ses_list")` bawaan Volatility = **None**.
+    - Hasil ini mengonfirmasi simulasi di `research/05` §0.3 (≈6995/≈5331), dan backlog #8 selesai.
+  - Klaim `CONFIG_KALLSYMS_ALL` dan `kfree_sensitive` dicek ke source v6.8: `is_core_symbol()` di `kernel/module/kallsyms.c`, `sesInfoFree()` di `fs/smb/client/misc.c`.
+  - Matriks validasi ditulis apa adanya: KDF independen **belum pernah** dijalankan pada sample privat (server Windows), jadi tertulis "not run".
+- **Di luar repo:**
+  - `expected_output.txt` (output walkthrough, renderer default) ditambahkan ke folder sample publik, dan README sample diperbarui.
+  - `plugin_output_v0.2.0.txt` dipindah ke `lab/samples-internal/old_outputs/`.
+  - `SHA256SUMS` sample tidak berubah (3 file data; `sha256sum -c` OK).
+- **Masih placeholder:** `<repository URL>` dan link unduhan sample. Keduanya diisi saat submit.
+- **Perintah verifikasi #6 untuk Iqbal:** ikuti *Quick start* di README dari nol di direktori baru, dengan `vol3` milikmu di tempat `vol`, tanpa bantuan. Catat setiap langkah yang membingungkan atau gagal.
+

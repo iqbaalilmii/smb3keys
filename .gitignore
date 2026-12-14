@@ -3,3 +3,4 @@ __pycache__/
 *.lime
 *.pcap
 *.json.xz
+!isf/*.json.xz
