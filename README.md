@@ -239,8 +239,12 @@ The **kernel** ISF is found by Volatility itself, by banner. Put it in Volatilit
 For any other kernel, build the cifs ISF with `tools/make_cifs_isf.sh <kernel release> <dwarf2json> <out_dir> [<debug package or debug cifs.ko>]`:
 
 ```bash
-# Ubuntu: the dbgsym package is downloaded from Launchpad
-tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2json isf/
+# Ubuntu: the dbgsym package is downloaded from Launchpad; the script asks Launchpad for the package version
+tools/make_cifs_isf.sh 5.15.0-204-generic ./dwarf2json isf/
+
+# Ubuntu, a release with several builds (6.8.0-149 exists for 24.04 and, as an HWE kernel, for 22.04):
+# the script lists them and stops; pick the one in the image's banner, "(Ubuntu 6.8.0-149.149-generic ...)"
+UBUNTU_VERSION=6.8.0-149.149 tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2json isf/
 
 # Debian: get the kernel debug package first (apt checks its signature), then pass it
 apt-get download linux-image-6.1.0-50-amd64-dbg

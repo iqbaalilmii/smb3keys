@@ -18,7 +18,7 @@ xz -dc isf/cifs-6.8.0-149-generic.json.xz | python3 -c "import json,sys; print(j
 The same `cifs.ko` always gives a byte-identical ISF, so you can rebuild one and compare the hashes:
 
 ```bash
-tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2json /tmp/isf     # downloads the Ubuntu dbgsym package (~1.7 GB)
+UBUNTU_VERSION=6.8.0-149.149 tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2json /tmp/isf     # downloads the Ubuntu dbgsym package (~1.7 GB)
 sha256sum /tmp/isf/cifs-6.8.0-149-generic.json.xz
 ```
 

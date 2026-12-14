@@ -11,6 +11,9 @@
 #   <module>          module file name without .ko, e.g. cifs or ksmbd.
 #   <kernel release>  `uname -r` of the machine the memory image comes from, e.g. 6.8.0-149-generic.
 #   5th argument      Ubuntu (*-generic): optional, the dbgsym package is downloaded from Launchpad.
+#                     If one release has several Ubuntu builds (e.g. 6.8.0-149.149 for 24.04 and
+#                     6.8.0-149.149~22.04.1 for 22.04), set UBUNTU_VERSION=<version> as shown in the
+#                     image's banner, "(Ubuntu <version>-generic ...)".
 #                     Other distributions: required. Either
 #                       - the kernel debug package (.deb / .ddeb), e.g. on Debian:
 #                           apt-get download linux-image-<release>-dbg
@@ -22,7 +25,7 @@
 # Check the result against the kernel ISF with tools/check_module_isf.py.
 # Needs: ar, tar, xz, grep, sed; curl for the Ubuntu download; for .zst files `zstd` or python3 >= 3.14.
 set -euo pipefail
-if [ $# -lt 4 ] || [ $# -gt 5 ]; then sed -n '5,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ $# -lt 4 ] || [ $# -gt 5 ]; then sed -n '5,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 MOD="$1"; KVER="$2"; D2J="$3"; OUT="$4"; SRC="${5:-}"
 if ! [[ "$MOD" =~ ^[A-Za-z0-9_-]+$ ]]; then
   echo "error: module name '$MOD' must be a file name without .ko (letters, digits, _ and -)" >&2; exit 2
@@ -63,8 +66,27 @@ extract_from_package() {  # extract_from_package <.deb/.ddeb>: unpack only <modu
 if [ -z "$SRC" ]; then
   case "$KVER" in
     *-generic)
-      ABI="${KVER%-generic}"                                                  # 6.8.0-149
-      PKG="linux-image-unsigned-${KVER}-dbgsym_${ABI}.${ABI##*-}_amd64.ddeb"  # ..._6.8.0-149.149_amd64.ddeb
+      VERSION="${UBUNTU_VERSION:-}"
+      if [ -z "$VERSION" ]; then
+        # The package version cannot be derived from the release: 5.15.0-204-generic is 5.15.0-204.214,
+        # and 6.8.0-149-generic exists as 6.8.0-149.149 (24.04) and 6.8.0-149.149~22.04.1 (22.04).
+        # Ask Launchpad which amd64 builds of this kernel were published.
+        VERSION="$(curl -fsS "https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedBinaries&ws.size=300&exact_match=true&binary_name=linux-image-unsigned-${KVER}" \
+          | python3 -I -c 'import json, sys; print("\n".join(sorted({e["binary_package_version"] for e in json.load(sys.stdin)["entries"] if e["distro_arch_series_link"].endswith("/amd64")})))')"
+        case "$(printf '%s' "$VERSION" | grep -c .)" in
+          0) echo "error: Launchpad lists no amd64 package linux-image-unsigned-${KVER}" >&2; exit 1 ;;
+          1) ;;
+          *) echo "error: kernel $KVER has several Ubuntu builds:" >&2
+             printf '         %s\n' $VERSION >&2
+             echo "       Run again with UBUNTU_VERSION=<version> from the image's banner, \"(Ubuntu <version>-generic ...)\"." >&2
+             exit 2 ;;
+        esac
+      fi
+      if ! [[ "$VERSION" =~ ^[0-9][0-9A-Za-z.~+-]*$ ]]; then
+        echo "error: '$VERSION' is not a Debian package version" >&2; exit 2
+      fi
+      PKG="linux-image-unsigned-${KVER}-dbgsym_${VERSION}_amd64.ddeb"
+      echo "Ubuntu package version $VERSION"
       # ddebs.ubuntu.com often answers 503 for big files; the Launchpad librarian serves the same package.
       # Note: the librarian does not support resume, so a broken download restarts from zero.
       curl -fL --retry 5 -o "$WORK/dbgsym.ddeb" "https://launchpad.net/ubuntu/+archive/primary/+files/${PKG}"

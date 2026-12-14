@@ -10,6 +10,8 @@
 #   <kernel release>  `uname -r` of the machine the memory image comes from. linux.smb3keys prints it
 #                     when the ISF is missing or does not match, e.g. 6.8.0-149-generic or 6.1.0-50-amd64.
 #   4th argument      Ubuntu (*-generic): optional, the dbgsym package is downloaded from Launchpad.
+#                     If one release has several Ubuntu builds, set UBUNTU_VERSION=<version> as shown
+#                     in the image's banner, "(Ubuntu <version>-generic ...)".
 #                     Other distributions: required. Either
 #                       - the kernel debug package (.deb / .ddeb), e.g. on Debian:
 #                           apt-get download linux-image-<release>-dbg
@@ -19,5 +21,5 @@
 # in the ISF always comes from the module itself.
 # Needs: ar, tar, xz, grep, sed; curl for the Ubuntu download; for .zst files `zstd` or python3 >= 3.14.
 set -euo pipefail
-if [ $# -lt 3 ] || [ $# -gt 4 ]; then sed -n '5,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ $# -lt 3 ] || [ $# -gt 4 ]; then sed -n '5,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 exec "$(dirname "$0")/make_module_isf.sh" cifs "$@"

@@ -361,3 +361,23 @@ Bagian Kerberos dari prioritas 3. Selesai pada 14 Des, jauh sebelum time-box 18 
   - baris `c33e81c200000000` di `out-krb/smb2_seskey_list` berbentuk `c33e81c200000000,,…` (session key kosong);
   - perintah tshark mencetak `120`.
 
+## 2026-12-14 (commit 25): `make_module_isf.sh` menanyakan versi paket Ubuntu ke Launchpad
+Bug di tool prioritas 2, ditemukan saat mulai prioritas 4 (kernel 5.15).
+- **Masalah:**
+  - Skrip menyusun nama dbgsym sebagai `<ABI>.<nomor ABI>`, misalnya `6.8.0-149.149`. Itu hanya kebetulan benar.
+  - `5.15.0-204-generic` versinya `5.15.0-204.214`, sehingga download 404.
+  - API Launchpad juga menunjukkan bahwa `6.8.0-149-generic` punya **dua** build: `6.8.0-149.149` (24.04) dan `6.8.0-149.149~22.04.1` (HWE 22.04). Nama release-nya sama persis, jadi `vermagic` pun tidak bisa membedakannya.
+- **Perbaikan:**
+  - Skrip memanggil `getPublishedBinaries` Launchpad untuk `linux-image-unsigned-<release>` dan mengambil versi amd64.
+  - Kalau hanya satu, versi itu dipakai. Kalau lebih, skrip berhenti (exit 2) dan menampilkan daftarnya; pengguna memilih lewat `UBUNTU_VERSION=<versi>` sesuai banner image, `(Ubuntu <versi>-generic …)`.
+  - Versi dicek dengan regex sebelum masuk URL.
+  - Contoh di README dan `isf/README.md` sekarang memakai `UBUNTU_VERSION=6.8.0-149.149` untuk 6.8.
+- **Uji:**
+  - `5.15.0-204-generic` tanpa variabel: versi `5.15.0-204.214` ditemukan, `.ddeb` 1,08 GB terunduh, ISF jadi.
+  - Cross-check `check_module_isf.py` terhadap ISF kernel Abyss: 1087 tipe / 7715 offset / 0 beda.
+  - `6.8.0-149-generic` tanpa variabel: berhenti, menampilkan kedua versi, exit 2, tanpa file output.
+  - `UBUNTU_VERSION='1;rm'`: ditolak, exit 2.
+  - URL dengan `UBUNTU_VERSION=6.8.0-149.149` → HTTP 200, ukuran 1 748 592 812 byte, sama dengan `.ddeb` yang dulu dipakai untuk ISF di `isf/`.
+  - `bash -n` dan usage text kedua skrip OK.
+- **Verifikasi Iqbal #11** (cukup cek perilaku, tanpa download besar): `smb3keys/tools/make_cifs_isf.sh 6.8.0-149-generic lab/bin/dwarf2json /tmp/x`. Harapan: daftar dua versi, pesan `Run again with UBUNTU_VERSION=…`, exit 2 (`echo $?`).
+
