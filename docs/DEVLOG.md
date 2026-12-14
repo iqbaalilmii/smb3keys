@@ -270,3 +270,31 @@ Pemicu: review dari luar (ditempel Iqbal) yang meminta klaim diverifikasi. Ini p
   `vol3 -s <symbols> -p smb3keys/plugins -f <sample>/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
   Yang dicek: dua baris sesi, dan kolom `Note` baris AES-256 berbunyi "…a Samba 4.19.5 server signs with L=128".
 
+## 2026-12-14 (commit 22): teknik module-ISF jadi tool umum (`make_module_isf.sh`, `check_module_isf.py`)
+Prioritas 2 dari rencana yang Iqbal setujui: menonjolkan kontribusi yang lebih umum dari satu plugin, supaya entri ini tidak terbaca sebagai "XFRM versi SMB".
+- **Apa:**
+  - `tools/make_module_isf.sh <module> <release> <dwarf2json> <out_dir> [<pkg|ko>]`: logika `make_cifs_isf.sh` dengan nama modul sebagai parameter. Pengecekan baru: field `name=` di `.modinfo` harus sama dengan modul yang diminta. Field dicocokkan per field yang dipisah NUL, supaya `filename=…` tidak salah tangkap.
+  - `tools/make_cifs_isf.sh` sekarang pembungkus tipis (`exec make_module_isf.sh cifs "$@"`), dengan argumen dan teks usage yang sama, karena README dan pesan error plugin merujuk ke sana.
+  - `tools/check_module_isf.py`: versi rapi dari skrip cross-check yang dulu menghasilkan angka 1016/7020. Ia membandingkan ukuran dan offset setiap tipe yang ada di ISF modul dan ISF kernel, mencocokkan release dengan `linux_banner` ISF kernel, dan exit 1 kalau ada beda.
+  - README: bagian baru "Reusing the approach for other kernel modules" (resep 3 langkah + tabel hasil), dan contoh cek ISF.
+  - Write-up: Summary, §3.1, kriteria Creativity, dan future work ksmbd.
+  - Di luar repo: slide 14 deck.
+- **Temuan saat menguji:**
+  - Cross-check ksmbd awalnya gagal di satu tipe: `struct channel`, 24 byte di ksmbd vs 248 byte di kernel. Itu bukan ISF yang rusak, melainkan dua struct berbeda dengan nama sama (milik ksmbd: signing key 16 byte + pointer `conn`).
+  - Tool sekarang memisahkan "bentrok nama" (kurang dari separuh nama field sama; dilaporkan, bukan error) dari "layout berbeda" (error).
+  - Versi pertama heuristik ini terlalu longgar: semua perbedaan field dianggap bentrok, sehingga kasus negatif (kernel lain) menyembunyikan 111 tipe. Diperketat sebelum commit.
+- **Uji, semua dari paket debug lokal, satu job berat sekaligus:**
+  - `cifs` Ubuntu dibangun lewat wrapper dari `.ddeb` (118 detik), `cifs` Debian dari `.ko` debug: keduanya **byte-identik** dengan ISF di `isf/` (JSON dan `.xz`).
+  - `ksmbd` Ubuntu dari `.ddeb`: tipe identik dengan ISF ksmbd lama di `lab/isf/` (metadata diabaikan).
+  - Cross-check:
+    - cifs Ubuntu 1016 tipe / 7020 offset / 0 beda;
+    - cifs Debian 963 / 6703 / 0;
+    - ksmbd 1354 / 9390 / 0, + 1 bentrok nama;
+    - kontrol negatif (cifs Ubuntu vs kernel Debian): 1377 offset beda, release tidak ada di banner, exit 1.
+  - Kasus negatif `make_module_isf.sh`, semuanya ditolak tanpa meninggalkan file: `ksmbd.ko` sebagai `cifs`, `cifs.ko` Debian sebagai Ubuntu, `ksmbd.ko` tanpa debug info, kernel non-Ubuntu tanpa paket.
+  - `ruff` bersih.
+- **Catatan aturan "jangan sentuh ksmbd":** yang dilakukan hanya membangun dan mengecek ISF `ksmbd.ko` sebagai uji tool, atas permintaan Iqbal. Tidak ada kode yang membaca sesi ksmbd.
+- **Verifikasi Iqbal #8:**
+  `python3 smb3keys/tools/check_module_isf.py smb3keys/isf/cifs-6.8.0-149-generic.json.xz <symbols>/linux/Ubuntu_6.8.0-149-generic_6.8.0-149.149_amd64.json.xz`
+  Harapan: `release 6.8.0-149-generic found…` dan `shared types 1016, field offsets compared 7020, offset differences 0, size differences 0`, exit 0.
+
