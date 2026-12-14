@@ -44,7 +44,7 @@ Until now, the keys of the Linux kernel client could only be read on the **live*
 
 - `smbinfo keys <file>` (cifs-utils) asks `cifs.ko` for the keys through an ioctl. It needs root on the running system, and the share must still be mounted.
 - In 2017, Aurélien Aptel published a gdb script that reads the keys through `/proc/kcore` on a running system, with hard-coded struct offsets.
-- The kernel option `CONFIG_CIFS_DEBUG_DUMP_KEYS` makes the kernel log the keys. Distribution kernels do not enable it.
+- The kernel option `CONFIG_CIFS_DEBUG_DUMP_KEYS` makes the kernel log the keys. It is a debugging option, and it is not set in the tested Ubuntu kernel.
 
 None of these works on a memory image after the fact. The closest offline work, FKIE's `encrypted-smb-forensics` (Gadde & Hilgert, IMF 2026), recovers SMB keys from userland Samba (`smbclient`, `smbd`) and from Windows LSASS. Its documentation states that the kernel client `cifs.ko` is out of scope. `linux.smb3keys` covers exactly that remaining piece: the Linux kernel client, offline, from a memory image.
 
@@ -99,6 +99,8 @@ RAHASIA-LAB: proyek fiktif ORION, kode 7731
 ```
 
 `%5c` is the URL-encoded `\` that Wireshark puts in front of exported file names. The fictitious file contents are in Indonesian ("LAB SECRET: fictitious project ORION, code 7731"). Without the keys, 102 of the 136 frames in this capture are `Encrypted SMB3`; with them, all 102 decrypt.
+
+The same steps as one script, for a demo or a recording: [`demo/demo.sh`](demo/demo.sh) (see [`docs/DEMO.md`](docs/DEMO.md)).
 
 ## Installation
 
@@ -272,6 +274,9 @@ The plugin checks the `--cifs-isf` file before reading any session, and checks e
 | `WARNING: cifs.ko is not loaded in this memory image …` | No kernel SMB client in this image. | Nothing to recover. Userland SMB clients (`smbclient`, `smbd`) are out of scope (see FKIE `linux.smbkeys`). |
 | `WARNING: cifs.ko is loaded but has no SMB sessions …` | The module is loaded, but there was no active kernel SMB mount when memory was acquired. | Nothing to recover. Keys are freed when the last mount of a session is unmounted. |
 | `WARNING: cifs.ko is loaded, but cifs_tcp_ses_list was not found …` | The module's symbol table in memory is missing or unreadable. | Check that the kernel has `CONFIG_KALLSYMS_ALL=y` and that the module's memory was acquired (smear, paged-out data). |
+| `WARNING: global_secflags not found; assuming the kernel default` | The `cifs.ko` variable `global_secflags` was not found in the module's symbol table. The plugin only uses it to compute the `Auth` column. | The keys are not affected; only `Auth` may be wrong for sessions that did not request an authentication type. |
+| `WARNING: cipher … needs … key bytes but the cifs_ses field holds only …; reporting …` | The negotiated cipher needs longer keys than the key field of the ISF can hold. A kernel that negotiates AES-256 has 32-byte key fields. | Do not trust the keys of that session; check that the ISF matches the kernel. |
+| `WARNING: --dump: no SMB sessions found, no key files written` | `--dump` was given, but there was no session to write. | See the warning printed before it. |
 | `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` and `…kernel.symbol_table_name` | Volatility found no kernel ISF whose banner matches the image. This happens before the plugin runs. | Put the kernel ISF in `symbols/linux/`, or pass the directory that contains `linux/` with `-s` (see *Tested kernels*). |
 | `FileNotFoundError: Non-existent file … passed to URIRequirement` (traceback) | The `--cifs-isf` path does not exist. This message comes from the Volatility command line itself, before the plugin runs. | Fix the path. |
 | `vol: error: The output directory specified does not exist` | `-o` points to a directory that does not exist yet. | Create it first (`mkdir -p`). |

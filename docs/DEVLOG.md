@@ -201,3 +201,32 @@ Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `g
 - **Masih placeholder:** `<repository URL>` dan link unduhan sample. Keduanya diisi saat submit.
 - **Perintah verifikasi #6 untuk Iqbal:** ikuti *Quick start* di README dari nol di direktori baru, dengan `vol3` milikmu di tempat `vol`, tanpa bantuan. Catat setiap langkah yang membingungkan atau gagal.
 
+## 2026-12-14 (commit 19): write-up, demo, dan koreksi dokumentasi
+- **Apa:**
+  - `docs/WRITEUP.md`: draf write-up untuk juri (bahasa Inggris). Isinya:
+    - ringkasan dan motivasi (skenario IR, kenapa alat yang ada belum cukup);
+    - cara kerja dan lima tantangan teknisnya;
+    - validasi dan tiga temuan;
+    - alasan layak menang, dipetakan ke enam kriteria juri;
+    - batasan dan rencana lanjutan, *Development process*, memory sample, referensi.
+  - `demo/demo.sh` + `docs/DEMO.md`: demo 5 langkah pada sample publik (pcap terenkripsi → key → dekripsi → file → atribusi per sesi), cara merekam, dan naskah narasi.
+  - README:
+    - tiga baris troubleshooting baru: `global_secflags not found`, panjang key yang melebihi field, dan `--dump` tanpa sesi. Sekarang kesembilan pemanggilan `vollog.warning/error` di plugin tercakup;
+    - kalimat `CONFIG_CIFS_DEBUG_DUMP_KEYS` dibatasi pada kernel yang benar-benar dicek (config Ubuntu 6.8.0-149: `is not set`);
+    - tautan ke demo.
+- **Koreksi commit 18:**
+  - `isf/*.json.xz` sempat tidak ter-commit karena aturan `.gitignore` `*.json.xz`, padahal pesan commit menyebut ISF ikut dikirim.
+  - Diperbaiki dengan pengecualian `!isf/*.json.xz` lalu `git commit --amend`. Ini aman karena repo lokal dan belum pernah di-push.
+  - Hash commit 18 sekarang `097ba52`. Entri DEVLOG commit 18 belum menyebut perubahan `.gitignore`, jadi dicatat di sini.
+- **Kejujuran write-up:**
+  - "I" hanya dipakai untuk tindakan Iqbal: memilih ide, menemukan FKIE, menetapkan aturan, menyetujui perubahan, verifikasi. Sisanya ditulis netral.
+  - Klaim yang terlalu kuat dikoreksi, misalnya "every key was checked four ways" menjadi: KDF independen hanya ada untuk 5 dari 6 sesi (sample Windows: tidak dijalankan).
+- **Uji:**
+  - `demo/demo.sh` dijalankan penuh sekali (108 detik): 102/102 frame terenkripsi berhasil didekripsi, 4 file ditemukan kembali, 51 + 51 frame per stream TCP;
+  - teks usage dan `bash -n` OK (`shellcheck` tidak terpasang);
+  - bug yang ketemu sebelum uji: `tshark | head` + `pipefail` bisa menghentikan skrip secara acak (SIGPIPE), jadi output tshark sekarang ditulis ke file dulu.
+- **Di luar repo:** `kdf_check.py` (cek KDF independen) disalin dari scratchpad ke `lab/validation/` supaya tidak hilang saat reboot.
+- **Untuk Iqbal (bukan perintah vol3):**
+  - baca `docs/WRITEUP.md`, terutama baris author dan bagian 8, karena semua kalimat "I" di sana adalah klaim atas namamu;
+  - perintah demo untuk direkam ada di `docs/DEMO.md`.
+
