@@ -80,8 +80,8 @@ def _effective_sectype(server, ses, global_secflags: int) -> str:
 MAX_SESSION_KEY_LEN = 64
 
 AES256_SIGNING_NOTE = (
-    "signing key in memory derived with KDF L=256 (kernel generate_key); "
-    "does not match on-wire signatures"
+    "signing key derived with KDF L=256 (kernel generate_key); "
+    "a Samba 4.19.5 server signs with L=128"
 )
 
 
@@ -145,8 +145,8 @@ def uat_line(session_id: str, session_key, s2c, c2s) -> str:
 class Smb3Keys(interfaces.plugins.PluginInterface):
     """Lists active SMB3 sessions of the Linux CIFS client (cifs.ko) and their keys."""
 
-    _required_framework_version = (2, 29, 0)
-    _version = (0, 7, 0)
+    _required_framework_version = (2, 0, 0)
+    _version = (0, 7, 1)
 
     @classmethod
     def get_requirements(cls) -> List[interfaces.configuration.RequirementInterface]:
@@ -189,8 +189,9 @@ class Smb3Keys(interfaces.plugins.PluginInterface):
     ) -> Optional[int]:
         """Return the address of `wanted` in a kernel module's symbol table.
 
-        module.get_symbol() stops after 4096 symbols, and cifs.ko has ~7500,
-        so we walk module.get_symbols() ourselves without that limit.
+        module.get_symbol() stops after 4096 symbols (logged at debug level only),
+        and cifs.ko has ~7000 (6950 in the public sample), so we walk
+        module.get_symbols() ourselves without that limit.
         """
         layer = context.layers[module.vol.layer_name]
         for sym in module.get_symbols() or []:

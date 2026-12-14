@@ -244,3 +244,29 @@ Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `g
   - keempat file kode (`plugins/linux/smb3keys.py`, `tools/make_cifs_isf.sh`, `tools/verify_signing_key.py`, `demo/demo.sh`) memuat `SPDX-License-Identifier: BSD-2-Clause-Patent` dan `Copyright (c) 2026 Iqbal Ilmi (4Better)`, yang tiga pertama sejak commit 17 dan demo sejak commit 19;
   - tidak ada sisa header lama ("PoC", "Spike", "Volatility Software License"), jadi header tidak diubah.
 
+## 2026-12-14 (commit 21): kompatibel dengan release Volatility terbaru; klaim yang terlalu mutlak dikoreksi
+Pemicu: review dari luar (ditempel Iqbal) yang meminta klaim diverifikasi. Ini prioritas 1 dari rencana yang Iqbal setujui.
+- **Bug kompatibilitas (kode):**
+  - Release resmi terbaru Volatility 3 adalah **v2.28.2** (17 Sep 2026). Semua tes sebelumnya memakai framework 2.29.0 dari branch develop.
+  - Di v2.28.2 plugin langsung gagal: `Framework interface version 2.28 is incompatible with required version 2.29`. Penyebabnya, sejak commit 1 (PoC) plugin mematok `_required_framework_version = (2, 29, 0)`, yaitu versi develop yang kebetulan dipakai.
+  - API yang benar-benar dibutuhkan adalah `linux_modules.Modules` 3.x, dan itu sudah dijaga `VersionRequirement` (v2.28.2 menyediakan 3.0.2). Jadi syaratnya diturunkan ke `(2, 0, 0)`, seperti 21 plugin Linux bawaan. Versi plugin naik ke 0.7.1.
+  - Aturan kontes mensyaratkan Volatility 3 terbaru. Tanpa perbaikan ini, juri yang memakai release resmi tidak bisa menjalankan plugin sama sekali.
+- **Teks `Note` di plugin:** "does not match on-wire signatures" diganti "a Samba 4.19.5 server signs with L=128". Klaim lama lebih luas dari buktinya, karena yang diuji hanya server Samba. `expected_output.txt` di folder sample publik ikut diperbarui (tidak termasuk `SHA256SUMS`).
+- **Temuan 5.1 dirumuskan ulang:**
+  - MS-SMB2 §3.1.4.2 dibaca langsung. `L` ditentukan dari `Connection.CipherId` saja ("If Connection.CipherId is AES-256-CCM or AES-256-GCM, 'L' value is initialized to 256"), tanpa pengecualian untuk signing key.
+  - Jadi kernel mengikuti teks harfiah spesifikasi, dan **klaim lama "non-standard" / "server L=128 sesuai spesifikasi" salah**. Rumusan baru: kernel dan Samba 4.19.5 berbeda; server Windows dengan AES-256 belum diuji.
+  - Kernel mainline v7.4-rc7 juga dicek, dan `generate_key()` masih sama dengan v6.8.
+- **Klaim lain yang dikoreksi:**
+  - "could only be read on the live machine" → "as far as we know, no public tool…";
+  - batas 4096: dicatat bahwa pesannya hanya muncul di level debug, dan bahwa batas ini masih ada di release 2.28.2 maupun develop (Des 2026);
+  - docstring "~7500" diganti angka hasil ukur (6950).
+- **Multichannel** ditambahkan ke limitations. Komentar kernel di `generate_smb3signingkey()` (mainline) menyebut semua channel berbagi encryption/decryption key, tapi tiap channel punya signing key sendiri (`ses->chans[i].signkey`).
+- **Uji:**
+  - Di release v2.28.2 (git worktree di scratchpad dari clone lab, tanpa menyentuh instalasi Iqbal): jalan, baris output identik dengan `expected_output.txt`, file key identik (58 detik).
+  - Di develop 2.29.0: output byte-identik dengan `expected_output.txt` yang baru (93 detik).
+  - `ruff check` dan `ruff format --check` bersih.
+- **Di luar repo:** deck `slides/…smb3keys (v2).pptx` disamakan dengan semua koreksi ini. File lama tidak bisa ditimpa karena sedang terbuka di PowerPoint.
+- **Verifikasi Iqbal #7** (dengan `vol3` milikmu, yaitu develop `d65e75a`):
+  `vol3 -s <symbols> -p smb3keys/plugins -f <sample>/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
+  Yang dicek: dua baris sesi, dan kolom `Note` baris AES-256 berbunyi "…a Samba 4.19.5 server signs with L=128".
+
