@@ -1,6 +1,9 @@
-# PoC: linux.smb3keys -- list active SMB3 sessions of the Linux CIFS client and their keys.
-# Spike for the 2026 Volatility Plugin Contest. Licensed under the Volatility Software License 1.0.
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Copyright (c) 2026 Iqbal Ilmi (4Better)
 #
+# linux.smb3keys: list the SMB3 sessions of the Linux kernel SMB client (cifs.ko)
+# in a memory image, with the keys needed to decrypt their traffic.
+
 import logging
 import re
 from typing import Iterator, List, Optional, Tuple

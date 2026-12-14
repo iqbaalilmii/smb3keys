@@ -5,7 +5,7 @@ Catatan pengembangan, satu entri per commit. Aturan proyek (keputusan Iqbal, 13 
 - Commit kecil; setiap commit punya entri di file ini (apa, kenapa, cara cek, hasil).
 - Repo **tidak dipublikasikan** sebelum submission dikirim (target 26 Des 2026).
 
-Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perintah verifikasi untuk Iqbal · Hasil (diisi setelah Iqbal menjalankan).
+Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `git log --reverse` (commit verifikasi ikut dihitung, walau tidak punya entri sendiri) → Apa · Kenapa · Perintah verifikasi untuk Iqbal · Hasil (diisi setelah Iqbal menjalankan).
 
 ---
 
@@ -121,7 +121,7 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   ```
   **Hasil (Iqbal, 13 Des 2026, Volatility 3 Framework 2.29.0):** ✅ 0 baris data, hanya `ERROR … The cifs ISF was built for kernel 6.1.0-99-amd64, but this memory image runs kernel 6.8.0-149-generic. … Build a matching ISF with: tools/make_cifs_isf.sh 6.8.0-149-generic <dwarf2json> <out_dir>`.
 
-## 2026-12-14 (commit 12): `make_cifs_isf.sh` untuk distro apa pun + cek vermagic
+## 2026-12-14 (commit 13): `make_cifs_isf.sh` untuk distro apa pun + cek vermagic
 - **Apa:** argumen ke-4 opsional: paket debug (`.deb`/`.ddeb`) atau `cifs.ko` dengan DWARF (`.ko`, `.ko.xz`, `.ko.zst`, `.ko.gz`). Tanpa argumen ke-4, hanya kernel Ubuntu `*-generic` yang diunduh otomatis; kernel lain mendapat pesan yang menyebut `apt-get download linux-image-<release>-dbg`.
 - **Cek baru:** `vermagic` dari `.modinfo` modul harus sama dengan rilis yang diminta, dan modul harus punya `.debug_info`.
 - **Kenapa:** sebelum ini, stempel rilis di ISF hanya berasal dari argumen yang diketik. Paket kernel `-49` yang diberi argumen `-50` akan menghasilkan ISF salah yang tetap lolos pemeriksaan rilis di plugin. Sekarang stempel berasal dari modul itu sendiri.
@@ -132,7 +132,7 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
   - `.ko` yang sama dengan rilis yang benar → ISF **byte-identik** dengan `lab/isf/cifs-6.8.0-149-generic.json.xz` (`0563009f…`);
   - paket Debian `linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb` (855 MB) → ISF dalam 77 detik; dibuat ulang dari `cifs.ko` hasil ekstraksi → byte-identik (`321ff394…`).
 
-## 2026-12-14 (commit 13): diuji di kernel kedua, Debian 12 (6.1.0-50-amd64)
+## 2026-12-14 (commit 14): diuji di kernel kedua, Debian 12 (6.1.0-50-amd64)
 - **Kode plugin tidak berubah.** Yang baru hanya ISF `cifs.ko` Debian dan bagian README *Tested kernels*.
 - **Lab:** VM `smb3-client-deb` (Debian 12.15 netinst, ISO diverifikasi GPG Debian CD signing key + SHA256; preseed `lab/vm/autoinstall/smb3lab_debian_preseed.cfg`; instalasi 8 menit tanpa intervensi). IP statis 192.168.100.30, NAT dilepas sebelum rekaman. `CONFIG_KALLSYMS_ALL=y` dicek (dibutuhkan supaya `cifs_tcp_ses_list` ada di symtab modul).
 - **Simbol:** ISF vmlinux dari Abyss-W4tcher (banner identik dengan `/proc/version`). Paket `-dbg` diverifikasi lewat rantai apt: InRelease (Good signature, key bookworm) → SHA256 `Packages.xz` → SHA256 `.deb`. Validasi silang ISF cifs vs ISF vmlinux: 963 tipe, 6703 field, **0 beda**.
@@ -150,7 +150,21 @@ Format entri: `## <tanggal> <hash pendek>: <judul>` → Apa · Kenapa · Perinta
 
 - **Kebersihan dump 2 sesi:** nama host/username/folder profil/IP LAN sebagai teks = 0; LAN#1 biner 6 hit = pointer kernel (pasangan `list_head`), bukan IP. **Tetapi** `/etc/resolv.conf` VM berisi DNS server host (router) dari boot pertama via NAT, dan IP itu ada di dump. Jadi sample Debian tetap **internal**. Temuan yang sama juga ada di sample publik Ubuntu (lihat chat, menunggu keputusan Iqbal).
 - **Pembersihan:** paket `-dbg` 855 MB dihapus; `lab/dbg/cifs-6.1.0-50-amd64.debug.ko` (26 MB) disimpan untuk reproduksi.
-- **Perintah verifikasi #5 untuk Iqbal**, percobaan 1 (14 Des): `vol3 -f …debian12-2sessions/smb3-client-deb.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.1.0-50-amd64.json.xz` → `Unsatisfied requirement …kernel.layer_name / symbol_table_name`. **Penyebab:** alias `vol3` Iqbal memakai instalasi `/mnt/d/tools/volatility3` yang hanya punya ISF kernel Ubuntu di `symbols/linux/`; ISF kernel Debian hanya ada di `lab/symbols`. Bukan bug plugin (Volatility berhenti sebelum plugin jalan). Diuji dengan interpreter `vol3` Iqbal + `-s lab/symbols` → 2 baris benar. README sekarang menjelaskan letak ISF kernel (commit 14).
+- **Perintah verifikasi #5 untuk Iqbal**, percobaan 1 (14 Des): `vol3 -f …debian12-2sessions/smb3-client-deb.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.1.0-50-amd64.json.xz` → `Unsatisfied requirement …kernel.layer_name / symbol_table_name`. **Penyebab:** alias `vol3` Iqbal memakai instalasi `/mnt/d/tools/volatility3` yang hanya punya ISF kernel Ubuntu di `symbols/linux/`; ISF kernel Debian hanya ada di `lab/symbols`. Bukan bug plugin (Volatility berhenti sebelum plugin jalan). Diuji dengan interpreter `vol3` Iqbal + `-s lab/symbols` → 2 baris benar. README sekarang menjelaskan letak ISF kernel (commit 15).
 - **Perintah verifikasi #5**, percobaan 2: `vol3 -s lab/symbols -f lab/samples-internal/2026-12-13_debian12-2sessions/smb3-client-deb.lime linux.smb3keys.Smb3Keys --cifs-isf lab/isf/cifs-6.1.0-50-amd64.json.xz`. **Hasil (Iqbal, 14 Des 2026, Volatility 3 Framework 2.29.0):** ✅ Iqbal memilih menyalin ISF kernel Debian ke `symbols/linux/` instalasinya (SHA256 identik dengan `lab/symbols/linux/…`, `549f61ec…`), lalu menjalankan perintah **tanpa** `-s`. Dua baris, semua kolom sama dengan ground truth dan dengan run sebelumnya:
   - `822620ed00000000` AES-256-GCM, session key `9a035e00…c3c4`, C2S `76312f39…117c` (32 B), S2C `dffbe71e…775c` (32 B), signing `20f2a90d…6b6d`, Note L=256;
   - `f16ba82b00000000` AES-128-GCM, session key `fa756c13…309b`, C2S `c90f0e78…8e7d`, S2C `f04fec88…4a3c`, signing `b2e1a9c5…264f`.
+
+## 2026-12-14 (commit 17): lisensi BSD-2-Clause-Patent
+- **Apa:**
+  - file `LICENSE`: teks resmi SPDX `BSD-2-Clause-Patent` (diambil dari `spdx/license-list-data`; isinya identik dengan LICENSE FKIE selain baris copyright), baris pertama `Copyright (c) 2026 Iqbal Ilmi (4Better)`;
+  - header `SPDX-License-Identifier` + baris copyright di `plugins/linux/smb3keys.py`, `tools/make_cifs_isf.sh`, `tools/verify_signing_key.py`. Header lama plugin ("PoC … Spike … Volatility Software License 1.0") diganti;
+  - bagian *License* di README.
+- **Kenapa:** keputusan Iqbal 14 Des, dengan bahan dari `research/07_license.md`. VSL 1.0 (bagian *Contributing*) menetapkan BSD-2-Clause-Patent untuk kode yang dikontribusikan ke Volatility Foundation, dan FKIE memakai lisensi yang sama.
+- **Perbaikan DEVLOG:** mulai entri `make_cifs_isf.sh`, nomor commit bergeser satu karena commit verifikasi #4 (`80424ef`) tidak ikut terhitung. Sekarang nomornya mengikuti `git log --reverse`: `make_cifs_isf.sh` = 13, Debian = 14, README letak ISF kernel = 15, verifikasi #5 = 16, commit ini = 17.
+- **Uji:**
+  - AST Python sebelum dan sesudah **identik** untuk kedua file `.py` (yang berubah hanya komentar);
+  - teks usage `make_cifs_isf.sh` identik (rentang `sed` digeser dari `2,16p` ke `5,19p` karena ada 3 baris header baru), dan `bash -n` OK;
+  - `ruff check` dan `ruff format --check` dengan konfigurasi upstream lolos;
+  - `vol -p plugins linux.smb3keys.Smb3Keys -h` memuat plugin.
+- **Perintah verifikasi untuk Iqbal:** tidak ada, karena perilaku tidak berubah. Cukup cek baris 1 `LICENSE` dan baris 1–2 file plugin.

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Copyright (c) 2026 Iqbal Ilmi (4Better)
+#
 # Build an ISF (Volatility 3 symbol table) for the cifs.ko kernel module.
 #
 # Usage: make_cifs_isf.sh <kernel release> <path/to/dwarf2json> <out_dir> [<debug package or debug cifs.ko>]
@@ -15,7 +18,7 @@
 # in the ISF always comes from the module itself.
 # Needs: ar, tar, xz, grep, sed; curl for the Ubuntu download; for .zst files `zstd` or python3 >= 3.14.
 set -euo pipefail
-if [ $# -lt 3 ] || [ $# -gt 4 ]; then sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ $# -lt 3 ] || [ $# -gt 4 ]; then sed -n '5,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 KVER="$1"; D2J="$2"; OUT="$3"; SRC="${4:-}"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"

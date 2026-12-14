@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: BSD-2-Clause-Patent
+# Copyright (c) 2026 Iqbal Ilmi (4Better)
+
 """Verify an SMB 3.x signing key against a signed SMB2 PDU (AES-128-CMAC, dialect 3.0-3.1.1).
 
 Usage: python3 verify_signing_key.py <smb2_pdu_hex> <signing_key_hex>
