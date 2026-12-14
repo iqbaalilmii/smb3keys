@@ -208,7 +208,7 @@ kernel module list
 2. **The list head is a static variable inside the module.** The plugin finds the `cifs` module in the kernel's module list (Volatility's Linux module utilities) and looks up `cifs_tcp_ses_list` in the module's own symbol table in memory. Volatility's `module.get_symbol()` stops after 4096 symbols and logs that only at debug level (release 2.28.2 and develop, December 2026). In the public sample, `cifs.ko` has 6950 symbols at runtime and `cifs_tcp_ses_list` is at index 5286, so `get_symbol()` returns nothing for it. The plugin therefore walks `module.get_symbols()` itself. The kernel keeps data symbols such as `cifs_tcp_ses_list` in a module's runtime symbol table only when it is built with `CONFIG_KALLSYMS_ALL=y`; the tested Ubuntu and Debian kernels are.
 3. **The ISF is checked before any session is read.** It must define every type and member the plugin reads. `make_cifs_isf.sh` names its input `cifs-<kernel release>.ko`, and dwarf2json records that name in the ISF. The plugin compares that release with `init_uts_ns.name.release` of the image, and refuses to run if they differ, because offsets move between kernel builds (see the table below).
 4. **Each session is checked for plausibility**: a known dialect, a known cipher id and a non-zero session id. Otherwise the `Note` column says the values are implausible, and a warning is logged.
-5. **Key lengths follow the negotiated cipher.** The encryption keys are 16 bytes for AES-128-CCM/GCM and 32 bytes for AES-256-CCM/GCM, bounded by the field size the ISF reports. The session key length comes from `auth_key.len`.
+5. **Key lengths follow the negotiated cipher.** The encryption keys are 16 bytes for AES-128-CCM/GCM and 32 bytes for AES-256-CCM/GCM, bounded by the field size the ISF reports. The session key is the first 16 bytes of `auth_key`, or all `auth_key.len` bytes for SMB 3.1.1 with AES-256, the same as `smbinfo keys` reports.
 
 The plugin only reads memory. It writes files only with `--dump`, through Volatility's file handler (`-o`).
 
@@ -257,6 +257,8 @@ tools/make_cifs_isf.sh <release> ./dwarf2json isf/ /path/to/cifs.ko
 
 The script reads `vermagic` from the module's `.modinfo` and refuses a module built for another kernel, so the release recorded in the ISF always comes from the module itself, not from what was typed. Only `cifs.ko` is unpacked from the package (a Debian `-dbg` package unpacks to about 5.6 GB). The same `cifs.ko` always gives a byte-identical ISF.
 
+The script works in a temporary directory made with `mktemp -d`, which is deleted when it exits. Set `TMPDIR` to put it on a disk with room: on Ubuntu it holds the downloaded dbgsym package (1.1 GB for 5.15.0-204-generic, 1.7 GB for 6.8.0-149-generic).
+
 Check a new cifs ISF against the kernel ISF of the same kernel before using it:
 
 ```bash
@@ -283,7 +285,7 @@ Results of steps 1 and 2 on the debug packages of the tested kernels:
 | `ksmbd`, Ubuntu 6.8.0-149-generic | Ubuntu 6.8.0-149-generic | 1354 | 9390 | 0 | 1: ksmbd's own `struct channel` (24 bytes) vs. an unrelated kernel `struct channel` (248 bytes) |
 | `cifs`, Ubuntu 6.8.0-149-generic (negative control) | Debian 6.1.0-50-amd64 | 929 | 6327 | 1377 offsets, 88 sizes; release not in banner | exit status 1 |
 
-`make_module_isf.sh` rebuilds both shipped cifs ISFs byte for byte. It also refuses a `ksmbd.ko` passed as `cifs`, a Debian `cifs.ko` passed as Ubuntu, and a module without debug info.
+`make_module_isf.sh` rebuilds byte for byte the two cifs ISFs that `make_cifs_isf.sh` had made before it was generalized (6.8 and 6.1); the 5.15 ISF was built with it directly. It also refuses a `ksmbd.ko` passed as `cifs`, a Debian `cifs.ko` passed as Ubuntu, and a module without debug info.
 
 Only the ISF steps have been tried on a second module (`ksmbd`); no plugin reads ksmbd yet. Other modules whose state matters in an investigation are candidates for the same approach, but that has not been tried.
 
@@ -413,7 +415,7 @@ The account `labuser` and its password are lab-only dummies, and the Samba accou
 
 ## Development process
 
-Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and re-ran every feature himself on his own Volatility installation. Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and the result of Iqbal's own run. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
+Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checks each feature himself on his own Volatility installation (twelve verification rounds; their status is in the write-up, section 8). Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and, once Iqbal has run it, the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
 
 ## License
 

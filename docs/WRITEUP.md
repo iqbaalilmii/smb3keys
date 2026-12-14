@@ -52,7 +52,7 @@ Without the keys, 102 of the 136 frames of the sample capture are encrypted. Wit
 
 The data path is short. The plugin finds the `cifs` module in the kernel's module list, looks up the module's static list head `cifs_tcp_ses_list`, and walks `TCP_Server_Info` (one per TCP connection) → `cifs_ses` (one per SMB session) → `cifs_tcon` (one per share). Getting there reliably took five pieces of work.
 
-**3.1 The structs live in a loadable module.** `cifs.ko`'s types are not in the kernel ISF that Volatility uses. The plugin takes a second ISF with `--cifs-isf`, and `tools/make_cifs_isf.sh` builds it from the distribution's kernel debug package with dwarf2json's `--elf-types`. Because a `.ko` is a relocatable object, it was not obvious that its DWARF would come out right. This was checked by comparing every type that exists in both the cifs ISF and the kernel ISF: 1016 types and 7020 field offsets on Ubuntu, 963 types and 6703 field offsets on Debian, with zero differences. Both steps are general tools in the repository: `tools/make_module_isf.sh` builds the ISF of any module (it refuses a file whose `.modinfo` names another module or another kernel, and `make_cifs_isf.sh` is this script with the module fixed to `cifs`), and `tools/check_module_isf.py` runs the comparison. On `ksmbd.ko` of the Ubuntu kernel it compares 1354 types and 9390 field offsets with zero differences, and it reports one name clash: ksmbd defines its own 24-byte `struct channel`, unrelated to a 248-byte kernel struct of the same name. As a negative control, the Ubuntu cifs ISF checked against the Debian kernel ISF fails with 1377 offset differences.
+**3.1 The structs live in a loadable module.** `cifs.ko`'s types are not in the kernel ISF that Volatility uses. The plugin takes a second ISF with `--cifs-isf`, and `tools/make_cifs_isf.sh` builds it from the distribution's kernel debug package with dwarf2json's `--elf-types`. Because a `.ko` is a relocatable object, it was not obvious that its DWARF would come out right. This was checked by comparing every type that exists in both the cifs ISF and the kernel ISF: 1016 types and 7020 field offsets on Ubuntu 6.8, 963 and 6703 on Debian 6.1, 1087 and 7715 on Ubuntu 5.15, with zero differences. Both steps are general tools in the repository: `tools/make_module_isf.sh` builds the ISF of any module (it refuses a file whose `.modinfo` names another module or another kernel, and `make_cifs_isf.sh` is this script with the module fixed to `cifs`), and `tools/check_module_isf.py` runs the comparison. On `ksmbd.ko` of the Ubuntu kernel it compares 1354 types and 9390 field offsets with zero differences, and it reports one name clash: ksmbd defines its own 24-byte `struct channel`, unrelated to a 248-byte kernel struct of the same name. As a negative control, the Ubuntu cifs ISF checked against the Debian kernel ISF fails with 1377 offset differences.
 
 **3.2 The list head is hidden behind a limit in Volatility.** `cifs_tcp_ses_list` is a static variable, so its address comes from the module's own symbol table in memory. Volatility's `module.get_symbol()` stops after 4096 symbols and logs that only at debug level. In the public sample, `cifs.ko` has 6950 symbols at runtime and `cifs_tcp_ses_list` is at index 5286, so `get_symbol()` silently returns nothing. The plugin walks `module.get_symbols()` itself. The kernel source also explains why the symbol is there at all: a module keeps data symbols in its runtime table only when the kernel is built with `CONFIG_KALLSYMS_ALL=y` (`is_core_symbol()` in `kernel/module/kallsyms.c`). The tested Ubuntu and Debian kernels are built that way, and the README lists it as a requirement.
 
@@ -87,7 +87,7 @@ The recorded sessions were checked in up to four ways:
 | internal sample | Ubuntu 5.15.0-204-generic (22.04) | Samba 4.19.5 | AES-128-GCM, AES-256-GCM | all four checks pass (AES-256 signing key: see 5.1) |
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM, AES-256-GCM | all four checks pass (AES-256 signing key: see 5.1), after the key-file fix of 5.4 |
 
-No plugin code had to change for Debian 6.1 (only the cifs ISF differs), nor for SMB 3.0, 3.0.2 and AES-128-CCM. Kernel 5.15 still uses older names for two members (`cifs_ses.status`, `cifs_tcon.treeName`); the previous version refused its ISF with a clear error instead of printing anything wrong, and the plugin now accepts both names. Kerberos needed one fix, in the key file for Wireshark (5.4). The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I ran every feature myself on my own Volatility installation before it counted as done (section 8).
+No plugin code had to change for Debian 6.1 (only the cifs ISF differs), nor for SMB 3.0, 3.0.2 and AES-128-CCM. Kernel 5.15 still uses older names for two members (`cifs_ses.status`, `cifs_tcon.treeName`); the previous version refused its ISF with a clear error instead of printing anything wrong, and the plugin now accepts both names. Kerberos needed one fix, in the key file for Wireshark (5.4). The plugin was run on Volatility 3 framework 2.29.0 (develop branch) and on the latest release, 2.28.2, with identical output. In addition, I check each feature on my own Volatility installation (section 8).
 
 For comparison, FKIE's `linux.smbkeys` was run on the kernel-client image of the private sample. It reports no session, in both its default and its physical-scan mode, as its documentation says it should for `cifs.ko`. The key bytes are in the image, but not inside the userland talloc structures that plugin looks for. The two plugins cover different SMB implementations and complement each other.
 
@@ -115,7 +115,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
   - **Lab:** four VMs; three kernels of two distributions; Samba as a file server and as an AD DC, and Windows 11; three dialects, three ciphers, two authentication protocols.
   - **Independent checks:** a KDF and CMAC check written from the specification.
   - **ISF validation:** the module ISFs were cross-validated field by field against the kernel ISF.
-  - **Analysis:** three findings (section 5) were traced to the exact kernel and Volatility code.
+  - **Analysis:** four findings (section 5) were traced to the exact kernel, Volatility and Wireshark code.
 - **Completeness.**
   - **Features:** key files for Wireshark and tshark, guarded password output.
   - **ISF handling:** an ISF build tool for any distribution, with a `vermagic` check; refusal of mismatched ISFs; plausibility checks.
@@ -140,9 +140,9 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 - I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
 - I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
 - I approved every change to my own machine.
-- I ran every feature myself on my own Volatility installation before it counted as done. These are the five verification rounds so far in `docs/DEVLOG.md`. A sixth, running the README quick start from scratch, is planned before submission.
+- I check each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. There are twelve such verification rounds. Rounds 1 to 5 are done and their results are recorded. Rounds 6 to 12 (among them the README quick start from scratch, CCM, Kerberos and kernel 5.15) are scheduled before submission.
 
-`docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and the result of my own run. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
+`docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and, for the rounds I have run, the result of my own verification. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
 
 ## 9. The memory sample
 
@@ -165,6 +165,8 @@ The README describes how it was recorded and what it contains. Download: **(link
 - Maveris Labs, on decrypting SMB3 traffic from a capture alone (Medium): https://medium.com/maverislabs/decrypting-smb3-traffic-with-just-a-pcap-absolutely-maybe-712ed23ff6a2
 - TryHackMe "Block" write-up: https://0xb0b.gitbook.io/writeups/tryhackme/2024/block
 - D. Baier, XFRM Inspector (1st place, 2025 Volatility Plugin Contest): https://github.com/monkeywave/XFRM-Inspector/
-- Linux v6.8 source: `fs/smb/client/` (`cifsglob.h`, `smb2transport.c`, `misc.c`, `ioctl.c`) and `kernel/module/kallsyms.c`, https://github.com/torvalds/linux/tree/v6.8
+- Microsoft, [MS-SMB2] Server Message Block (SMB) Protocol Versions 2 and 3, sections 2.2.41, 3.1.4.2, 3.2.5.3.1: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/
+- Linux v6.8 source: `fs/smb/client/` (`cifsglob.h`, `smb2transport.c`, `smb2pdu.c`, `misc.c`, `ioctl.c`) and `kernel/module/kallsyms.c`, https://github.com/torvalds/linux/tree/v6.8; v5.15: `fs/cifs/`
+- Linux commit 5be7a0cef322 (Kerberos with AES-256, May 2026): https://github.com/torvalds/linux/commit/5be7a0cef322
 - Abyss-W4tcher, Volatility 3 Linux symbols: https://github.com/Abyss-W4tcher/volatility3-symbols
 - dwarf2json: https://github.com/volatilityfoundation/dwarf2json

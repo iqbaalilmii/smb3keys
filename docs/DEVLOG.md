@@ -379,7 +379,7 @@ Bug di tool prioritas 2, ditemukan saat mulai prioritas 4 (kernel 5.15).
   - `UBUNTU_VERSION='1;rm'`: ditolak, exit 2.
   - URL dengan `UBUNTU_VERSION=6.8.0-149.149` → HTTP 200, ukuran 1 748 592 812 byte, sama dengan `.ddeb` yang dulu dipakai untuk ISF di `isf/`.
   - `bash -n` dan usage text kedua skrip OK.
-- **Verifikasi Iqbal #11** (cukup cek perilaku, tanpa download besar): `smb3keys/tools/make_cifs_isf.sh 6.8.0-149-generic lab/bin/dwarf2json /tmp/x`. Harapan: daftar dua versi, pesan `Run again with UBUNTU_VERSION=…`, exit 2 (`echo $?`).
+- **Verifikasi Iqbal #11** (cukup cek perilaku, tanpa download besar): `TMPDIR=$PWD/lab/tmp smb3keys/tools/make_cifs_isf.sh 6.8.0-149-generic lab/bin/dwarf2json lab/tmp/x` (dari `/mnt/d/ctf/Vol3-Plugin-Contest`; `TMPDIR` supaya folder kerja skrip juga di D). Harapan: daftar dua versi, pesan `Run again with UBUNTU_VERSION=…`, exit 2 (`echo $?`).
 
 ## 2026-12-14 (commit 26): kernel 5.15 (Ubuntu 22.04) didukung dan teruji (v0.9.0)
 Prioritas 4; syaratnya terpenuhi karena prioritas 3 selesai 14 Des. D: sudah 60 GB, jadi dibuat VM sungguhan, bukan kernel 22.04 yang ditempel di VM 24.04.
@@ -409,4 +409,21 @@ Prioritas 4; syaratnya terpenuhi karena prioritas 3 selesai 14 Des. D: sudah 60 
   `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ubuntu2204-k515-2sessions/smb3-515.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-5.15.0-204-generic.json.xz`
   - Perlu ISF kernel `Ubuntu_5.15.0-204-generic_5.15.0-204.214_amd64.json.xz` di `<symbols>/linux/` (sudah ada di `lab/symbols/linux/`).
   - Harapan: 2 baris, Status `CifsGood`, `AES-128-GCM` dan `AES-256-GCM`, kunci sama dengan `ground_truth_keys.txt`.
+
+## 2026-12-14 (commit 27): fase dokumen: koreksi klaim dan path sementara
+Fase dokumen mulai: tidak ada fitur atau uji baru, kode plugin tidak berubah (tetap v0.9.0).
+- **Aturan penyimpanan baru** (file aturan proyek): tidak ada yang ditulis ke C, termasuk `/tmp` WSL. Perintah verifikasi di sini memakai `lab/tmp`, jadi verifikasi #11 diganti dari `/tmp/x` ke `lab/tmp/x` dengan `TMPDIR` di D.
+- **README:**
+  - `make_module_isf.sh` bekerja di folder `mktemp -d`, yang lokasinya ditentukan `TMPDIR` (dbgsym Ubuntu 1,1–1,7 GB).
+  - Panjang session key: 16 byte pertama `auth_key`, atau seluruhnya untuk 3.1.1 + AES-256 (perilaku sejak v0.8.0; kalimat lama masih menyebut `auth_key.len` saja).
+  - Kalimat "rebuilds both shipped cifs ISFs" diperjelas karena sekarang ada tiga ISF.
+  - "Development process" tidak lagi mengklaim semua fitur sudah aku jalankan ulang.
+- **`isf/README.md`:** contoh rebuild memakai `isf-rebuild/`, bukan `/tmp/isf`.
+- **Write-up:**
+  - §3.1 memuat angka cross-check 5.15.
+  - §4 dan §8 menulis status verifikasi apa adanya: 12 ronde, #1–#5 selesai dengan hasil tercatat, #6–#12 dijadwalkan sebelum submit. Kalimat lama "ran every feature myself … before it counted as done" tidak lagi benar sejak commit 19.
+  - §6 menyebut empat temuan, bukan tiga.
+  - Referensi baru: MS-SMB2 dan commit Linux `5be7a0cef322` (kedua URL dicek: HTTP 200, judul commit cocok).
+- **Deck** (di luar repo): slide 35 dan catatan pembicaranya disesuaikan. Deck dibangun ulang dan divalidasi, dan seluruh 37 slide dicek visual lewat render LibreOffice (semua file render di `lab/tmp`). Tidak ada teks yang meluber.
+- **Verifikasi Iqbal:** tidak ada ronde baru untuk commit ini (hanya dokumen). Ronde #6–#12 masih menunggu.
 
