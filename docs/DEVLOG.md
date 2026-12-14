@@ -230,3 +230,17 @@ Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `g
   - baca `docs/WRITEUP.md`, terutama baris author dan bagian 8, karena semua kalimat "I" di sana adalah klaim atas namamu;
   - perintah demo untuk direkam ada di `docs/DEMO.md`.
 
+## 2026-12-14 (commit 20): skrip shell executable di git; header SPDX dicek ulang
+- **Apa:** mode `tools/make_cifs_isf.sh` dan `demo/demo.sh` di index git diubah dari 100644 menjadi 100755 (`git update-index --chmod=+x`). Isi file tidak berubah (blob hash sama).
+- **Kenapa:**
+  - Repo ada di drive Windows (`/mnt/d`, drvfs), jadi git memakai `core.fileMode=false` dan tidak pernah menyimpan bit executable.
+  - Akibatnya, siapa pun yang meng-clone repo lalu menjalankan `tools/make_cifs_isf.sh …` persis seperti di README akan mendapat `Permission denied`.
+  - Bug ini sudah ada sejak commit pertama (untuk `make_cifs_isf.sh`) dan tidak terlihat di lab, karena di `/mnt/d` semua file tampil `rwx`.
+- **Uji:** isi index diekspor ke filesystem Linux (`git checkout-index -a`) sebelum commit:
+  - kedua skrip `-rwxr-xr-x`;
+  - `./tools/make_cifs_isf.sh` dan `./demo/demo.sh` langsung jalan tanpa `bash` di depannya (teks usage, exit 2);
+  - file plugin tetap `rw-r--r--` (diimpor Volatility, tidak dieksekusi).
+- **Header SPDX dicek ulang atas permintaan Iqbal:**
+  - keempat file kode (`plugins/linux/smb3keys.py`, `tools/make_cifs_isf.sh`, `tools/verify_signing_key.py`, `demo/demo.sh`) memuat `SPDX-License-Identifier: BSD-2-Clause-Patent` dan `Copyright (c) 2026 Iqbal Ilmi (4Better)`, yang tiga pertama sejak commit 17 dan demo sejak commit 19;
+  - tidak ada sisa header lama ("PoC", "Spike", "Volatility Software License"), jadi header tidak diubah.
+
