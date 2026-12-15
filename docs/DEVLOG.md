@@ -427,3 +427,29 @@ Fase dokumen mulai: tidak ada fitur atau uji baru, kode plugin tidak berubah (te
 - **Deck** (di luar repo): slide 35 dan catatan pembicaranya disesuaikan. Deck dibangun ulang dan divalidasi, dan seluruh 37 slide dicek visual lewat render LibreOffice (semua file render di `lab/tmp`). Tidak ada teks yang meluber.
 - **Verifikasi Iqbal:** tidak ada ronde baru untuk commit ini (hanya dokumen). Ronde #6–#12 masih menunggu.
 
+## 2026-12-15 (commit 28): `tools/kdf_check.py`, cek KDF independen ikut di repo
+- **Apa:** versi repo dari `lab/validation/kdf_check.py`, atas persetujuan Iqbal. Write-up §4 dan §6 menyebut cek KDF independen, tetapi skripnya belum ada di repo, jadi juri tidak bisa mengulangnya.
+- **Beda dengan versi lab:**
+  - **Semua input lewat argumen:** `pcap --session-id --session-key [--c2s --s2c --signing]`. Tidak ada path lab, key, password, atau data sample di dalam file. Versi lab membaca file output plugin dan memanggil `verify_signing_key.py` lewat path.
+  - **Dialect dan cipher diambil dari capture**, yaitu `smb2.dialect` dan `smb2.negotiate_context.cipher_id` di NEGOTIATE response, bukan dari output plugin. Dengan begitu pengecekannya lebih independen.
+  - **Ki mengikuti MS-SMB2 3.2.5.3.1:** FullSessionKey untuk cipher AES-256 dan SessionKey (16 byte) untuk yang lain; signing selalu dari SessionKey.
+  - **Beberapa sesi dalam satu TCP stream** dipisah per pertukaran SESSION_SETUP. Setiap sesi mulai lagi dari hash koneksi.
+  - **CMAC dihitung langsung** dengan paket `cryptography`; kalau paket itu tidak ada, langkah ini dilewati dan diberi keterangan.
+  - **Exit status:** 0 semua cocok, 1 ada yang beda, 2 capture tidak lengkap atau argumen salah.
+  - **`--help`** menjelaskan langkah-langkahnya, rumus, dan sumbernya (MS-SMB2 3.1.4.2, 3.2.5.2, 3.2.5.3.1).
+- **README (Validation):** subbagian baru "Repeating the KDF and signing check" dengan satu contoh pada sample publik (sesi AES-256-GCM) dan output yang diharapkan. Baris tabel cek menunjuk ke tool ini. Write-up §4 dan §6 juga menyebutnya.
+- **Uji, hanya pada sample publik, sesuai permintaan:**
+  - `8e3747fa00000000` AES-128-GCM: C2S/S2C/signing `== given`, CMAC frame 11 terverifikasi, exit 0.
+  - `2744ee4b00000000` AES-256-GCM: C2S/S2C (32 byte)/signing `== given` (signing = KDF L=256, sama dengan nilai di memori), CMAC frame 53 tidak terverifikasi dengan key itu tetapi terverifikasi dengan key L=128 `bf14e76d…ae303`, exit 0.
+  - Hasil ini sama dengan yang tercatat di commit 3 dan di README (temuan 5.1).
+  - Contoh di README dijalankan persis seperti tertulis dalam struktur folder Quick start: output identik dengan blok yang diharapkan.
+  - Jalur gagal: C2S salah → `!= given`, `RESULT: MISMATCH`, exit 1; session key salah → exit 1; SessionId yang tidak ada → exit 2; SessionId bukan 8 byte → error argparse, exit 2.
+  - `ruff check` dan `ruff format --check` dengan konfigurasi upstream (`volatility3/pyproject.toml`) bersih; header SPDX dan copyright sama dengan file lain.
+  - Kesalahan pertama: `cipher_id` dibaca sebagai desimal padahal tshark memberi `0x0002`, sehingga terjadi traceback; diperbaiki dengan `int(…, 0)`. Ruff juga sempat dijalankan tanpa `--config` dan memakai aturan lain; diulang dengan konfigurasi upstream seperti biasa.
+- **Belum diuji dengan versi repo:** jalur SMB 3.0/3.0.2 (label tetap) dan Kerberos 32 byte. Rumusnya sama dengan versi lab yang sudah lolos pada sample CCM dan Kerberos (commit 23–24), tetapi versi ini baru dijalankan pada sample publik.
+- **Verifikasi Iqbal #13** (dari `/mnt/d/ctf/Vol3-Plugin-Contest`, dengan `export TMPDIR=$PWD/lab/tmp`):
+  ```
+  python3 smb3keys/tools/kdf_check.py lab/samples/2026-12-13_samba-final-2sessions/smb3.pcap --session-id 2744ee4b00000000 --session-key d8cdd632920043c7d25c031edd471a73 --c2s 68bcb8dc7caea1dcbf9065f3e40eef8ec6ca0acd5f9f00d6981f08ff393a5ab8 --s2c 7893dcd7056f2144d8e2015d0509534f5253b46da4cedb2268f9f49b24c960c8 --signing 0fb4ee3af02e80d5d5a0a6c8c3f3667e; echo $?
+  ```
+  Harapan: output sama dengan blok di README "Repeating the KDF and signing check", lalu `0`. Coba juga satu key yang diubah: harus `RESULT: MISMATCH` dan `1`.
+

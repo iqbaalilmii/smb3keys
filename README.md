@@ -333,7 +333,7 @@ Every recorded session was checked against the plugin's output:
 | Check | How |
 |---|---|
 | Ground truth | `smbinfo keys <file>` on the live client, just before acquisition |
-| Independent derivation | SP800-108 KDF (HMAC-SHA256) of the session key. SMB 3.1.1: with the pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages). SMB 3.0 and 3.0.2: with the fixed labels of MS-SMB2 3.2.5.3.1 (`SMB2AESCCM` with `ServerIn ` / `ServerOut`, `SMB2AESCMAC` with `SmbSign`) |
+| Independent derivation | SP800-108 KDF (HMAC-SHA256) of the session key (`tools/kdf_check.py`, see below). SMB 3.1.1: with the pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages). SMB 3.0 and 3.0.2: with the fixed labels of MS-SMB2 3.2.5.3.1 (`SMB2AESCCM` with `ServerIn ` / `ServerOut`, `SMB2AESCMAC` with `SmbSign`) |
 | The keys decrypt | tshark decrypts each session's TCP stream with only that session's keys |
 | Signing key | AES-CMAC of the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`) |
 
@@ -348,6 +348,32 @@ Every recorded session was checked against the plugin's output:
 | internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM + AES-256-GCM | ✅ | ✅ (AES-256: from all 32 bytes of the key) | ✅ (120 of 120) | AES-128 ✅; AES-256: see below |
 
 The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (other kernels, dialects and ciphers, Kerberos).
+
+### Repeating the KDF and signing check
+
+`tools/kdf_check.py` re-derives the keys of one session from its session key and the capture, and compares them with the keys you give it. Dialect and cipher come from the capture, not from the plugin. It needs `tshark`, and the Python package `cryptography` for the signature check. On the public sample, with the values of the AES-256-GCM session from `sample/expected_output.txt` (run from the directory of the Quick start):
+
+```bash
+python3 smb3keys/tools/kdf_check.py sample/smb3.pcap --session-id 2744ee4b00000000 \
+  --session-key d8cdd632920043c7d25c031edd471a73 \
+  --c2s 68bcb8dc7caea1dcbf9065f3e40eef8ec6ca0acd5f9f00d6981f08ff393a5ab8 \
+  --s2c 7893dcd7056f2144d8e2015d0509534f5253b46da4cedb2268f9f49b24c960c8 \
+  --signing 0fb4ee3af02e80d5d5a0a6c8c3f3667e
+```
+
+```
+session 2744ee4b00000000: TCP stream 1, dialect 0x0311, cipher AES-256-GCM (from the capture)
+pre-authentication hash: a7793278185a33270dfdc520045a1e2acfdf1af8c6086860692a5a7ce3f7b18703432978f0902b5f5addc6c6e1185ddeecc46d99697c635ff886a5f8524b97ca
+  C2S key      68bcb8dc7caea1dcbf9065f3e40eef8ec6ca0acd5f9f00d6981f08ff393a5ab8  == given
+  S2C key      7893dcd7056f2144d8e2015d0509534f5253b46da4cedb2268f9f49b24c960c8  == given
+  Signing key  0fb4ee3af02e80d5d5a0a6c8c3f3667e  == given
+  (L=256, pre-authentication hash)
+signature of the final SESSION_SETUP response, frame 53, with the derived signing key: NOT verified
+signature of the final SESSION_SETUP response, frame 53, with the L=128 signing key bf14e76dc4e9c10f2836a0ce469ae303: verified
+RESULT: every given key matches
+```
+
+All three keys of the plugin equal the KDF (exit status 0). The last two lines are the AES-256 signing-key finding described below. For the AES-128-GCM session (`8e3747fa00000000`) the derived signing key verifies frame 11. A differing key prints `!= given` and `RESULT: MISMATCH`, with exit status 1. The formulas, with their MS-SMB2 sections, are in `python3 smb3keys/tools/kdf_check.py --help`.
 
 ### Ground truth on the live client: run `smbinfo keys` on a FILE, not a directory
 
@@ -415,7 +441,7 @@ The account `labuser` and its password are lab-only dummies, and the Samba accou
 
 ## Development process
 
-Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checks each feature himself on his own Volatility installation (twelve verification rounds; their status is in the write-up, section 8). Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and, once Iqbal has run it, the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
+Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checks each feature himself on his own Volatility installation (thirteen verification rounds; their status is in the write-up, section 8). Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and, once Iqbal has run it, the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
 
 ## License
 

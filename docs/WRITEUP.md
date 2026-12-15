@@ -73,7 +73,7 @@ A nine-case test matrix (wrong ISF, old ISF, vmlinux passed as cifs ISF, shifted
 The recorded sessions were checked in up to four ways:
 
 1. **Ground truth:** `smbinfo keys <file>` on the live client, just before the memory image was taken.
-2. **Independent derivation:** a separate implementation of the SMB 3.x key derivation (SP800-108 KDF with HMAC-SHA256), fed with the session key and, for SMB 3.1.1, with the pre-authentication hash recomputed from the captured NEGOTIATE and SESSION_SETUP messages (SMB 3.0 and 3.0.2 use fixed labels instead). Its output is compared with the plugin's.
+2. **Independent derivation:** a separate implementation of the SMB 3.x key derivation (SP800-108 KDF with HMAC-SHA256), fed with the session key and, for SMB 3.1.1, with the pre-authentication hash recomputed from the captured NEGOTIATE and SESSION_SETUP messages (SMB 3.0 and 3.0.2 use fixed labels instead). Its output is compared with the plugin's (`tools/kdf_check.py`; the README shows a run on the public sample).
 3. **Decryption:** tshark decrypts each session's TCP stream with only that session's keys.
 4. **Signing:** an AES-CMAC over the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`).
 
@@ -113,7 +113,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 - **Usefulness.** It answers a concrete question in incident response (what moved over an encrypted share) with evidence that responders already collect: a memory image and a capture. It works offline, after the fact, without root on the original machine. It also shows who was connected to which server and share, and its output goes straight into Wireshark. It is equally useful for CTF challenges built on encrypted SMB, such as TryHackMe's "Block".
 - **Effort.**
   - **Lab:** four VMs; three kernels of two distributions; Samba as a file server and as an AD DC, and Windows 11; three dialects, three ciphers, two authentication protocols.
-  - **Independent checks:** a KDF and CMAC check written from the specification.
+  - **Independent checks:** a KDF and CMAC check written from the specification (`tools/kdf_check.py`, `tools/verify_signing_key.py`).
   - **ISF validation:** the module ISFs were cross-validated field by field against the kernel ISF.
   - **Analysis:** four findings (section 5) were traced to the exact kernel, Volatility and Wireshark code.
 - **Completeness.**
@@ -140,7 +140,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 - I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
 - I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
 - I approved every change to my own machine.
-- I check each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. There are twelve such verification rounds. Rounds 1 to 5 are done and their results are recorded. Rounds 6 to 12 (among them the README quick start from scratch, CCM, Kerberos and kernel 5.15) are scheduled before submission.
+- I check each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. There are thirteen such verification rounds. Rounds 1 to 5 are done and their results are recorded. Rounds 6 to 13 (among them the README quick start from scratch, CCM, Kerberos and kernel 5.15) are scheduled before submission.
 
 `docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and, for the rounds I have run, the result of my own verification. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
 
