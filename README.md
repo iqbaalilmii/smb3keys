@@ -447,4 +447,6 @@ Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules
 
 BSD-2-Clause-Patent; see [`LICENSE`](LICENSE). Copyright (c) 2026 Iqbal Ilmi (4Better).
 
+Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement.
+
 This is the license that the Volatility Software License 1.0 (section *Contributing*) applies to code contributed to the Volatility Foundation.

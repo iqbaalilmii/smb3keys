@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 
 """Check a module ISF against the kernel ISF of the same kernel build.
 

@@ -472,3 +472,19 @@ Fase dokumen; kode plugin tidak berubah (tetap v0.9.0).
 - **Kenapa:** keputusan Iqbal 17 Des. Submission dikirim lewat satu link Google Drive yang berisi zip kode, `git bundle` (riwayat commit), dan sample. Karena itu README sudah boleh menyebut URL publik yang akan dipakai. Paket dibuat dengan `lab/tools/make_submission.sh`, skrip lab di luar repo.
 - **Masih placeholder:** link unduhan sample (README *The memory sample*, WRITEUP §9). Diisi setelah sample di-upload.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-17 (commit 30): penanda ICLA di header setiap file kode dan di README
+Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
+- **Apa:**
+  - Baris `# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement` ditambahkan tepat setelah baris copyright di ketujuh file kode: `plugins/linux/smb3keys.py`, `tools/check_module_isf.py`, `tools/kdf_check.py`, `tools/verify_signing_key.py`, `tools/make_cifs_isf.sh`, `tools/make_module_isf.sh`, `demo/demo.sh`.
+  - Kalimat yang sama ditambahkan di README bagian *License*.
+  - Baris SPDX, baris copyright, dan file `LICENSE` **tidak diubah** (keputusan Iqbal: menunggu jawaban panitia).
+- **Kenapa:** ICLA Volatility Foundation v2.0, bagian *Identifying Contributor Donations* (hlm. 3): *"each separate Contributor Code Submission must be expressly marked by You in the following way: 'Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement'"*. Kata yang dipakai "Licensing", bukan "License". Formulirnya ada di `context/Volatility_Foundation_ICLA_2026.pdf`, diterima Iqbal dari panitia (balasan 14 Des).
+- **Efek samping yang ditangani:** tiga skrip shell mencetak teks usage dari komentarnya sendiri dengan `sed -n '<awal>,<akhir>p' "$0"`. Rentangnya digeser satu baris: `make_cifs_isf.sh` 5,22 → 6,23; `make_module_isf.sh` 5,26 → 6,27; `demo.sh` 5,15 → 6,16.
+- **Uji:**
+  - Teks usage ketiga skrip sebelum dan sesudah **identik** (exit 2), dan `bash -n` OK.
+  - AST keempat file Python sebelum dan sesudah **identik**.
+  - `ruff check` dan `ruff format --check` dengan konfigurasi upstream bersih.
+  - `vol -p plugins linux.smb3keys.Smb3Keys -h` memuat plugin.
+  - Catatan lab: `lab/venv` tidak bisa dipakai lagi, karena Python 3.14 yang dipakai saat venv dibuat sudah tidak ada di sistem (`/usr/bin/python3` sekarang 3.13). Uji muat dijalankan dengan Python 3.13 sistem + `PYTHONPATH` ke clone `volatility3/` dan site-packages venv.
+- **Perintah verifikasi untuk Iqbal:** tidak ada yang baru. Cukup cek baris 1–3 salah satu file kode.

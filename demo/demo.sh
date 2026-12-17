@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 #
 # End-to-end demo of linux.smb3keys on the public sample: the SMB3 traffic in smb3.pcap is
 # encrypted, and the keys recovered from the client's memory image make it readable again.
@@ -14,7 +15,7 @@
 #   DEMO_PAUSE=1   wait for Enter before each step (useful when recording)
 # Needs: tshark, column. Everything the demo writes goes to a new directory under ${TMPDIR:-/tmp}.
 set -euo pipefail
-if [ $# -lt 1 ] || [ $# -gt 2 ]; then sed -n '5,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then sed -n '6,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 SAMPLE="$1"; SYMBOLS="${2:-}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 read -r -a VOLCMD <<< "${VOL:-vol}"

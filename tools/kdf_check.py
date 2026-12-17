@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 
 """Re-derive the SMB 3.x keys of one session from its session key and a capture, independently of the plugin.
 

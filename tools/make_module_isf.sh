@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 #
 # Build an ISF (Volatility 3 symbol table) with the types of one Linux kernel module.
 # The kernel ISF does not contain the structs that a loadable module defines; this gives a
@@ -25,7 +26,7 @@
 # Check the result against the kernel ISF with tools/check_module_isf.py.
 # Needs: ar, tar, xz, grep, sed; curl for the Ubuntu download; for .zst files `zstd` or python3 >= 3.14.
 set -euo pipefail
-if [ $# -lt 4 ] || [ $# -gt 5 ]; then sed -n '5,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
+if [ $# -lt 4 ] || [ $# -gt 5 ]; then sed -n '6,27p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 MOD="$1"; KVER="$2"; D2J="$3"; OUT="$4"; SRC="${5:-}"
 if ! [[ "$MOD" =~ ^[A-Za-z0-9_-]+$ ]]; then
   echo "error: module name '$MOD' must be a file name without .ko (letters, digits, _ and -)" >&2; exit 2

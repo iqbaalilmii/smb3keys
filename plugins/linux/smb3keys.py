@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 #
 # linux.smb3keys: list the SMB3 sessions of the Linux kernel SMB client (cifs.ko)
 # in a memory image, with the keys needed to decrypt their traffic.

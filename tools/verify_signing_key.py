@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: BSD-2-Clause-Patent
 # Copyright (c) 2026 Iqbal Ilmi (4Better)
+# Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement
 
 """Verify an SMB 3.x signing key against a signed SMB2 PDU (AES-128-CMAC, dialect 3.0-3.1.1).
 
