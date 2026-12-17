@@ -155,6 +155,16 @@ Format entri: `## <tanggal> (commit N): <judul>`, dengan N = urutan commit di `g
   - `822620ed00000000` AES-256-GCM, session key `9a035e00…c3c4`, C2S `76312f39…117c` (32 B), S2C `dffbe71e…775c` (32 B), signing `20f2a90d…6b6d`, Note L=256;
   - `f16ba82b00000000` AES-128-GCM, session key `fa756c13…309b`, C2S `c90f0e78…8e7d`, S2C `f04fec88…4a3c`, signing `b2e1a9c5…264f`.
 
+## 2026-12-14 (commit 15): README, letak ISF kernel *(entri susulan, ditulis 17 Des 2026)*
+Commit `cac47fb` tidak punya entri sendiri. Waktu itu perubahannya hanya disebut di entri commit 14 ("README sekarang menjelaskan letak ISF kernel"). Entri ini dibuat dari diff commit tersebut.
+- **Apa:** dua tambahan di README, tanpa perubahan kode.
+  - Satu paragraf di *Tested kernels*: ISF **kernel** dicari Volatility sendiri lewat banner, jadi taruh di `symbols/linux/` Volatility atau berikan direktorinya dengan `-s`. Ditambah catatan bahwa `-s` menambah direktori default, bukan menggantinya. Kalau ISF kernel tidak ada, Volatility berhenti sebelum plugin jalan. ISF **cifs** selalu lewat `--cifs-isf`.
+  - Satu baris troubleshooting: `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` / `…symbol_table_name`.
+  - Di commit yang sama, entri commit 14 diperbarui dengan percobaan 1 verifikasi #5.
+- **Kenapa:** percobaan 1 verifikasi #5 gagal dengan pesan itu. Instalasi `vol3` Iqbal belum punya ISF kernel Debian, dan README belum menjelaskan di mana ISF kernel harus diletakkan.
+- **Uji:** tidak tercatat (hanya dokumen). Perilaku yang dijelaskan dicek lewat percobaan 2 verifikasi #5 (commit 16): Iqbal menyalin ISF kernel Debian ke `symbols/linux/` instalasinya, dan perintahnya berhasil tanpa `-s`.
+- **Perintah verifikasi:** tidak ada yang baru, karena tercakup verifikasi #5.
+
 ## 2026-12-14 (commit 17): lisensi BSD-2-Clause-Patent
 - **Apa:**
   - file `LICENSE`: teks resmi SPDX `BSD-2-Clause-Patent` (diambil dari `spdx/license-list-data`; isinya identik dengan LICENSE FKIE selain baris copyright), baris pertama `Copyright (c) 2026 Iqbal Ilmi (4Better)`;
@@ -453,3 +463,12 @@ Fase dokumen mulai: tidak ada fitur atau uji baru, kode plugin tidak berubah (te
   ```
   Harapan: output sama dengan blok di README "Repeating the KDF and signing check", lalu `0`. Coba juga satu key yang diubah: harus `RESULT: MISMATCH` dan `1`.
 
+
+## 2026-12-17 (commit 29): URL repo di README; entri susulan commit 15
+Fase dokumen; kode plugin tidak berubah (tetap v0.9.0).
+- **Apa:**
+  - README *Quick start*: placeholder `<repository URL>` diganti `https://github.com/iqbaalilmii/smb3keys`. Repo itu baru dibuat publik setelah email submission terkirim.
+  - DEVLOG: entri commit 15 yang hilang ditambahkan di tempatnya, ditandai sebagai entri susulan.
+- **Kenapa:** keputusan Iqbal 17 Des. Submission dikirim lewat satu link Google Drive yang berisi zip kode, `git bundle` (riwayat commit), dan sample. Karena itu README sudah boleh menyebut URL publik yang akan dipakai. Paket dibuat dengan `lab/tools/make_submission.sh`, skrip lab di luar repo.
+- **Masih placeholder:** link unduhan sample (README *The memory sample*, WRITEUP §9). Diisi setelah sample di-upload.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).

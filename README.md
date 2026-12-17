@@ -55,7 +55,7 @@ You need Volatility 3 (release 2.28.2 or later; tested with release 2.28.2 and w
 
 ```bash
 # 1. This repository, and the sample in ./sample (download link and hashes: see "The memory sample")
-git clone <repository URL> smb3keys
+git clone https://github.com/iqbaalilmii/smb3keys smb3keys
 (cd sample && sha256sum -c SHA256SUMS)
 
 # 2. The kernel ISF for Ubuntu 6.8.0-149-generic, from Abyss-W4tcher/volatility3-symbols
