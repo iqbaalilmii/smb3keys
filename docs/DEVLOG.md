@@ -540,3 +540,11 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Sumber gambar:** dijalankan dan diambil Iqbal, 22 Des, dari sample publik (`vol3` develop 2.29.0, tshark 4.6.10). Gambar 1 dan 3 memakai filter yang sama (`frame.number in {87..97,108,121}`). Kolom plugin yang disembunyikan dengan `--hide-columns` disebut di README.
 - **Uji:** isi gambar sama dengan output yang tercatat; PNG tidak memuat metadata teks.
 - **Susulan (commit 45):** `02-plugin.png` diambil ulang oleh Iqbal dengan terminal lebih lebar, supaya baris tabel tidak terlipat.
+
+## 2026-12-22 (commit 46): tiga diagram
+- **Apa:** `docs/img/05-overview.png` di awal README, `06-memory-walk.png` di WRITEUP §3, dan `07-two-isf.png` di WRITEUP §3.1, masing-masing dengan alt text dan caption. Sumber yang bisa diedit di excalidraw.com ada di `docs/img/src/`.
+- **Kenapa:** pesan utama plugin, jalur di memori, dan alasan perlu dua ISF lebih cepat ditangkap dari gambar. Isi, gaya, dan koreksi layout ditentukan Iqbal; ia menyetujui ketiga gambar sebelum dipasang.
+- **Cara:** gambar dibuat dengan skrip di luar repo dan dirender dengan library Excalidraw 0.18.1.
+- **Sumber isi:** nama struct dan field dari `plugins/linux/smb3keys.py`; offset `cifs_ses.Suid` (160, 144, 120) dari ketiga ISF di `isf/`; angka 102 dari 136 frame dan nama file dari sample publik.
+- **Penyederhanaan:** list kernel sebenarnya melingkar, `auth_key` menunjuk ke buffer terpisah, dan ISF tanpa catatan release hanya memicu warning. Ketiganya disebut di caption.
+- **Uji:** tidak ada teks yang tumpang tindih atau panah yang menembus kotak lain, semua panah terikat di kedua ujungnya, dan teks terbaca di lebar 850 px.

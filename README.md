@@ -4,6 +4,10 @@ A Volatility 3 plugin that recovers the SMB3 keys of the **Linux kernel SMB clie
 
 When Linux mounts a share with SMB3 encryption (`mount -t cifs -o seal`, or a server that requires encryption), a packet capture only shows `Encrypted SMB3`. File names, file contents and even the commands are hidden. The keys stay in kernel memory for as long as the share is mounted. `linux.smb3keys` walks `cifs.ko`'s own session list in a memory image and prints, for every SMB session, the keys Wireshark needs, together with the server, user and shares of that session.
 
+![Overview: the capture smb3.pcap is encrypted; linux.smb3keys reads the SMB3 keys from the client's memory image; with them, Wireshark or tshark exports the four files](docs/img/05-overview.png)
+
+*The capture is encrypted, but the keys are still in the client's memory.*
+
 The screenshots below are from the public sample.
 
 **Without the keys**, the capture shows that something was transferred, but not what:
