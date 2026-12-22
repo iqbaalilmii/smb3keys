@@ -533,3 +533,9 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** permintaan Iqbal. Keterangan itu tidak benar.
 - **Uji:** metadata ke-42 commit sama; kode, `isf/`, `LICENSE`, dan README di setiap commit identik.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-22 (commit 44): screenshot di README
+- **Apa:** blok teks contoh di awal README diganti empat screenshot di `docs/img/`: capture tanpa key, output plugin, frame yang sama dengan key, dan isi file yang diekspor. Setiap gambar punya alt text. Perintah di *Quick start* tetap teks supaya bisa disalin.
+- **Kenapa:** permintaan Iqbal.
+- **Sumber gambar:** dijalankan dan diambil Iqbal, 22 Des, dari sample publik (`vol3` develop 2.29.0, tshark 4.6.10). Gambar 1 dan 3 memakai filter yang sama (`frame.number in {87..97,108,121}`). Kolom plugin yang disembunyikan dengan `--hide-columns` disebut di README.
+- **Uji:** isi gambar sama dengan output yang tercatat; PNG tidak memuat metadata teks.

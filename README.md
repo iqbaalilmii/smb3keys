@@ -4,17 +4,25 @@ A Volatility 3 plugin that recovers the SMB3 keys of the **Linux kernel SMB clie
 
 When Linux mounts a share with SMB3 encryption (`mount -t cifs -o seal`, or a server that requires encryption), a packet capture only shows `Encrypted SMB3`. File names, file contents and even the commands are hidden. The keys stay in kernel memory for as long as the share is mounted. `linux.smb3keys` walks `cifs.ko`'s own session list in a memory image and prints, for every SMB session, the keys Wireshark needs, together with the server, user and shares of that session.
 
-```
-$ tshark -r smb3.pcap -Y smb2                                       # without the keys
-   12   0.070988 192.168.100.101 → 192.168.100.20 SMB2 236 Encrypted SMB3
-   13   0.072656 192.168.100.20 → 192.168.100.101 SMB2 202 Encrypted SMB3
-   ...
+The screenshots below are from the public sample.
 
-$ eval tshark -r smb3.pcap $(cat out/tshark_args.txt) -Y "'smb2.cmd in {8,9} && smb2.flags.response == 0'"
-   89   0.212657 192.168.100.101 → 192.168.100.20 SMB2 235 Decrypted SMB3; Read Request Len:4096 Off:0, File: secret.txt
-  108   0.263401 192.168.100.101 → 192.168.100.20 SMB2 276 Decrypted SMB3; Write Request Len:42 Off:0, File: stolen.txt
-   ...
-```
+**Without the keys**, the capture shows that something was transferred, but not what:
+
+![tshark output for frames 87 to 97, 108 and 121: every line says only "Encrypted SMB3"](docs/img/01-encrypted.png)
+
+**The plugin** finds the two SMB sessions in the memory image (some columns are hidden here to fit the picture; the full output also has the C2S, S2C and signing keys):
+
+![linux.smb3keys output: two sessions of labuser to 192.168.100.20, shares labshare256 (AES-256-GCM) and labshare (AES-128-GCM), with their session keys](docs/img/02-plugin.png)
+
+**The same frames with those keys**: every command and file name is readable.
+
+![tshark output for the same frames, now "Decrypted SMB3": secret.txt and secret256.txt are read, stolen.txt and stolen256.txt are written](docs/img/03-decrypted.png)
+
+**The files themselves**, exported from the capture (fictitious lab data, in Indonesian):
+
+![Contents of the four exported files: secret.txt, secret256.txt, stolen.txt and stolen256.txt](docs/img/04-files.png)
+
+The commands are in the [Quick start](#quick-start-with-the-public-sample).
 
 Tested on Ubuntu 24.04 (kernel 6.8.0-149-generic), Ubuntu 22.04 (5.15.0-204-generic) and Debian 12 (6.1.0-50-amd64), x86-64, Volatility 3 release 2.28.2 and framework 2.29.0 (develop), against Samba 4.19.5 and Windows 11 servers. A public memory sample with the matching capture and ground truth is available (see [The memory sample](#the-memory-sample)).
 
