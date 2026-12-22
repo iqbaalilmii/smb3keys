@@ -606,3 +606,14 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** review eksternal; juri harus bisa memahami plugin ini dalam sekitar lima menit.
 - **Uji (asisten AI):** tiap kalimat README lama dicari di dokumen baru; yang tidak ada persis sama hanya kalimat yang ditulis ulang. Semua link relatif dan anchor valid. Perintah Quick start tidak berubah; hanya komentar langkah 1 yang sekarang memuat link sample.
 - **Verifikasi #6** diulang Iqbal setelah commit ini, karena README berubah.
+
+## 2026-12-22 (commit 54): verifikasi #6 diulang setelah README berubah
+- **Kenapa:** Quick start ada di README yang baru (commit 53), jadi hasil #6 yang lama tidak otomatis berlaku.
+- **Hasil (Iqbal, 22 Des 2026, `vol3` develop 2.29.0):** ✅ di folder baru `lab/tmp/verif6b`:
+  - `git clone` dari URL GitHub di README (repo masih privat) → commit `0504f11`;
+  - `sha256sum -c` sample (3 file) dan ISF kernel yang diunduh: OK;
+  - dua sesi; output plugin sama dengan `expected_output.txt` (`diff` kosong, baris versi tidak dibandingkan);
+  - tshark: 4 baris Read/Write (frame 89, 95, 108, 121); `--export-objects`: 4 file, termasuk `RAHASIA-LAB: proyek fiktif ORION, kode 7731`;
+  - `tests/run_regression.sh`: tiga PASS, exit 0.
+- **Beda dari README:** `vol3` di tempat `vol`, sample lewat symlink, `-q`, `--cache-path` di D, dan `tee` + `diff` ditambahkan. Perintahnya sudah disiapkan sebelumnya, jadi ini bukan uji "tanpa bantuan".
+- **Unduhan sample:** tidak termasuk uji ini. Isi folder Google Drive dicek terpisah pada 22 Des (asisten AI, tanpa login): lima file kecil sama byte per byte, dan SHA256 `smb3-client.lime` cocok.
