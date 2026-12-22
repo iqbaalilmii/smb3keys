@@ -98,3 +98,27 @@ Ubuntu 22.04 with kernel 5.15.0-204-generic (internal sample, session `7cb14f5e0
 The encryption and decryption keys of the same session match the KDF, `smbinfo keys` and the wire: tshark decrypts the session's TCP stream with them. Wireshark decryption only needs those two keys.
 
 The plugin flags this in the `Note` column for every AES-256 session. It does not compute the on-wire signing key. Decryption does not need it: use one of the two paths in [Decrypting a capture](../README.md#decrypting-a-capture).
+
+## Verification rounds
+
+Iqbal Ilmi ran every round in this table. The AI assistant prepared the commands and the expected results. "develop" is a Volatility 3 develop checkout (framework 2.29.0). Rounds 1 to 5 used plugin versions before 0.8.0.
+
+| Round | What was checked | Date (2026) | Result |
+|---|---|---|---|
+| 1 | Two-session sample (now the public one): keys of the AES-128-GCM and the AES-256-GCM session (develop) | 13 Dec | Passed: two rows, equal to the ground truth |
+| 2 | Same sample: server, user, authentication, status, shares, session key and note columns (develop) | 13 Dec | Passed: all columns as expected, session keys equal to `smbinfo` |
+| 3 | `--dump` together with `--show-secrets`, then decryption with tshark | 13 Dec | Passed: two sessions in the key file, no password in either file, the file reads and writes decrypted |
+| 4 | A cifs ISF of another kernel release (develop) | 13 Dec | Passed: refused with an error, no rows |
+| 5, first attempt | Debian 12 sample, two sessions | 14 Dec | **Failed:** `Unsatisfied requirement` for the kernel layer and symbols. The Volatility installation did not have the Debian kernel ISF; the plugin had not started. The README now says where that file goes |
+| 5, second attempt | The same, with the kernel ISF copied into the installation (develop) | 14 Dec | Passed: two rows, equal to the ground truth |
+| 6 | Quick start of the README in a new directory (develop, tshark 4.6.10) | 22 Dec | Passed: output equal to `expected_output.txt`, four files exported. The repository was cloned from a local folder, and the sample was a link to the local copy |
+| 7 | Public sample with Volatility 3 release 2.28.2 | 22 Dec | Passed: output equal to `expected_output.txt`, except for the version line |
+| 8 | `tools/check_module_isf.py` on the Ubuntu 6.8 cifs ISF and kernel ISF | 22 Dec | Passed: 1016 shared types and 7020 field offsets, no differences |
+| 9 | SMB 3.0, 3.0.2 and 3.1.1 sample with AES-128-CCM (develop) | 22 Dec | Passed: three sessions, 9 of 9 keys equal to `smbinfo` |
+| 10 | Kerberos sample with `--dump` (develop, tshark 4.6.10) | 22 Dec | Passed: two sessions, 6 of 6 keys equal to `smbinfo`, 120 frames decrypted |
+| 11 | `tools/make_cifs_isf.sh` for a kernel release with two Ubuntu builds | 22 Dec | Passed: both builds listed, exit status 2, nothing downloaded |
+| 12 | Ubuntu 22.04 sample, kernel 5.15 (develop) | 22 Dec | Passed: two sessions, 6 of 6 keys equal to `smbinfo` |
+| 13 | `tools/kdf_check.py` on the AES-256 session of the public sample | 22 Dec | Passed: every key matches, exit status 0. With one digit of the C2S key changed: `MISMATCH`, exit status 1 |
+| 6, repeated | The quick start again, after the README was rewritten (develop), and `tests/run_regression.sh` | 22 Dec | Passed: same results, with the repository cloned from GitHub; all three regression checks pass. The sample was again a link to the local copy |
+
+The assistant had already run the commands of rounds 12 and 13 earlier on 22 December, with the same results.

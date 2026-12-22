@@ -156,7 +156,7 @@ The [write-up](docs/WRITEUP.md#interpreting-the-output) lists this for every col
 
 ## Development process
 
-The plugin was written with an AI assistant. Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checked each feature himself on his own Volatility installation (thirteen verification rounds). The code and the documentation were written by the AI assistant under that direction. Every change has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
+The plugin was written with an AI assistant. Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checked each feature on a separate Volatility installation ([thirteen verification rounds](docs/VALIDATION.md#verification-rounds)). The code and the documentation were written by the AI assistant under that direction. The [write-up](docs/WRITEUP.md#8-development-process) says who did what.
 
 ## License
 
