@@ -539,3 +539,4 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** permintaan Iqbal.
 - **Sumber gambar:** dijalankan dan diambil Iqbal, 22 Des, dari sample publik (`vol3` develop 2.29.0, tshark 4.6.10). Gambar 1 dan 3 memakai filter yang sama (`frame.number in {87..97,108,121}`). Kolom plugin yang disembunyikan dengan `--hide-columns` disebut di README.
 - **Uji:** isi gambar sama dengan output yang tercatat; PNG tidak memuat metadata teks.
+- **Susulan (commit 45):** `02-plugin.png` diambil ulang oleh Iqbal dengan terminal lebih lebar, supaya baris tabel tidak terlipat.
