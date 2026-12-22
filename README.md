@@ -442,7 +442,7 @@ The account `labuser` and its password are lab-only dummies, and the Samba accou
 
 ## Development process
 
-Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checks each feature himself on his own Volatility installation (thirteen verification rounds; their status is in the write-up, section 8). Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and, once Iqbal has run it, the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
+Iqbal Ilmi chose the problem and the scope, set the priorities and the lab rules, reviewed every change, and checked each feature himself on his own Volatility installation (thirteen verification rounds). Every commit has an entry in [`docs/DEVLOG.md`](docs/DEVLOG.md) (in Indonesian): what changed, why, how it was checked, and the result of his own verification. The write-up ([`docs/WRITEUP.md`](docs/WRITEUP.md)) describes the process in detail.
 
 ## License
 

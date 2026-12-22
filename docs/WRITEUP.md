@@ -140,9 +140,9 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 - I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
 - I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
 - I approved every change to my own machine.
-- I check each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. There are thirteen such verification rounds. Rounds 1 to 11 are done and their results are recorded; rounds 12 (kernel 5.15) and 13 (the independent KDF check) are scheduled before submission.
+- I checked each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. I ran all thirteen of these verification rounds, and their results are recorded there.
 
-`docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and, for the rounds I have run, the result of my own verification. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
+`docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and the result of my own verification. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
 
 ## 9. The memory sample
 

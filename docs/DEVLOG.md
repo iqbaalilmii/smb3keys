@@ -432,7 +432,7 @@ Prioritas 4; syaratnya terpenuhi karena prioritas 3 selesai 14 Des. D: sudah 60 
   `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ubuntu2204-k515-2sessions/smb3-515.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-5.15.0-204-generic.json.xz`
   - Perlu ISF kernel `Ubuntu_5.15.0-204-generic_5.15.0-204.214_amd64.json.xz` di `<symbols>/linux/` (sudah ada di `lab/symbols/linux/`).
   - Harapan: 2 baris, Status `CifsGood`, `AES-128-GCM` dan `AES-256-GCM`, kunci sama dengan `ground_truth_keys.txt`.
-  - **Hasil:** ✅ **belum dijalankan Iqbal** (22 Des 2026); ini uji ulang, bukan verifikasi independen. Instalasi `vol3` Iqbal (develop 2.29.0) dengan `-s lab/symbols`: 2 sesi, `CifsGood`, `7cb14f5e00000000` AES-256-GCM dan `978fe80100000000` AES-128-GCM; Shares terisi; 6 dari 6 key `ground_truth_keys.txt` cocok.
+  - **Hasil (Iqbal, 22 Des 2026, `vol3` develop 2.29.0, `-s lab/symbols`):** ✅ 2 sesi, `CifsGood`, `7cb14f5e00000000` AES-256-GCM dan `978fe80100000000` AES-128-GCM; Shares terisi; 6 dari 6 key `ground_truth_keys.txt` cocok. Perintah ini juga sudah dijalankan sebelumnya di hari yang sama, dengan hasil yang sama.
 
 ## 2026-12-14 (commit 27): fase dokumen: koreksi klaim dan path sementara
 Fase dokumen mulai: tidak ada fitur atau uji baru, kode plugin tidak berubah (tetap v0.9.0).
@@ -476,7 +476,7 @@ Fase dokumen mulai: tidak ada fitur atau uji baru, kode plugin tidak berubah (te
   python3 smb3keys/tools/kdf_check.py lab/samples/2026-12-13_samba-final-2sessions/smb3.pcap --session-id 2744ee4b00000000 --session-key d8cdd632920043c7d25c031edd471a73 --c2s 68bcb8dc7caea1dcbf9065f3e40eef8ec6ca0acd5f9f00d6981f08ff393a5ab8 --s2c 7893dcd7056f2144d8e2015d0509534f5253b46da4cedb2268f9f49b24c960c8 --signing 0fb4ee3af02e80d5d5a0a6c8c3f3667e; echo $?
   ```
   Harapan: output sama dengan blok di README "Repeating the KDF and signing check", lalu `0`. Coba juga satu key yang diubah: harus `RESULT: MISMATCH` dan `1`.
-  - **Hasil:** ✅ **belum dijalankan Iqbal** (22 Des 2026); ini uji ulang, bukan verifikasi independen. Python 3.14.10, tshark 4.6.10: output sama persis dengan blok di README, exit 0. Dengan C2S yang diubah satu digit: `!= given`, `RESULT: MISMATCH`, exit 1.
+  - **Hasil (Iqbal, 22 Des 2026, Python 3.14.10, tshark 4.6.10):** ✅ output sama persis dengan blok di README, exit 0. Dengan C2S yang diubah satu digit: `!= given`, `RESULT: MISMATCH`, exit 1. Perintah ini juga sudah dijalankan sebelumnya di hari yang sama, dengan hasil yang sama.
 
 ## 2026-12-17 (commit 29): URL repo di README; entri susulan commit 15
 Fase dokumen; kode plugin tidak berubah (tetap v0.9.0).
