@@ -39,4 +39,4 @@ Use a terminal at least 140 columns wide and a large font. Two options (neither 
 2. "We also have a memory image of the client. `linux.smb3keys` walks the session list of the kernel's SMB client and recovers the keys of each session, one with AES-128-GCM and one with AES-256-GCM."
 3. "With those keys, tshark decrypts the traffic: the client read two secret files and wrote two files back. All 102 encrypted frames decrypt."
 4. "We can even recover the files themselves." (The contents are in Indonesian: "LAB SECRET: fictitious project ORION, code 7731" and "fictitious stolen data A".)
-5. "Each session's keys decrypt only its own TCP stream, so the plugin assigns every key to the right session."
+5. "Each session's keys decrypt only its own TCP stream, so the plugin assigns the encryption keys to the right session."

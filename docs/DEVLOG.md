@@ -553,3 +553,15 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Apa:** placeholder link di README (*The memory sample*) dan WRITEUP §9 diganti link folder Google Drive berisi sample publik.
 - **Kenapa:** memory sample wajib ada di submission. Folder di-upload Iqbal, 22 Des.
 - **Uji:** folder dibuka tanpa login: enam file ada; lima file kecil diunduh dan sama byte per byte dengan aslinya; ukuran `smb3-client.lime` sama (2147020832 byte). Iqbal juga membuka link-nya di jendela incognito.
+
+## 2026-12-22 (commit 48): klaim validasi dikoreksi, tabel per sesi
+- **Apa:** tabel validasi di README dan WRITEUP §4 sekarang per sesi dan per cek (PASS / MISMATCH), dengan status "publicly reproducible" atau "internally verified".
+- **Kenapa:** review eksternal, dicek ke bukti asli dan terbukti. Yang salah:
+  - "all four checks pass" dipakai untuk sample yang signing key AES-256-nya tidak cocok dengan tanda tangan server;
+  - "every key matched `smbinfo keys`": `smbinfo` tidak mencetak signing key;
+  - `smbinfo keys <file>`: untuk sample Windows perintahnya dijalankan pada direktori (research/05 §2.8). Key AES-128 tidak terdampak;
+  - "identical output" di 2.28.2: buktinya hanya untuk sample publik, Kerberos, dan 5.15;
+  - DEMO: "every key" diganti "the encryption keys".
+- **Uji (asisten AI, 22 Des, tshark 4.6.10, pcap lama):** untuk ke-13 sesi, frame yang didekripsi hanya dengan key sesi itu: 51+51, 78, 57, 51+51, 57+57, 62+62+57, 60+60. KDF 13 dari 13. Tanda tangan server: 9 cocok, 4 tidak (semua AES-256; dengan `L=128` cocok).
+- **KDF sample Windows 11 (baru, disetujui Iqbal):** C2S, S2C, dan signing key `== given`, tanda tangan frame 10 terverifikasi, exit 0. Kontrol negatif (C2S diubah satu digit): MISMATCH, exit 1. Key tidak ditulis di sini karena sample itu privat.
+- **Kode plugin:** tidak berubah.

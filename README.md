@@ -246,7 +246,7 @@ Tested so far:
 | Debian 12.15 | 6.1.0-50-amd64 | Abyss-W4tcher/volatility3-symbols | `isf/cifs-6.1.0-50-amd64.json.xz` | internal samples, 1 and 2 sessions (AES-128-GCM, AES-256-GCM) |
 | Ubuntu 22.04.5 | 5.15.0-204-generic | Abyss-W4tcher/volatility3-symbols | `isf/cifs-5.15.0-204-generic.json.xz` | internal sample, 2 sessions (AES-128-GCM, AES-256-GCM) |
 
-No plugin code had to change for Debian 6.1; only the cifs ISF differs. Kernel 5.15 needed one change: two members still have their older names there, `cifs_ses.status` (now `ses_status`) and `cifs_tcon.treeName` (now `tree_name`), and the plugin accepts both names. On all three kernels, every key matched `smbinfo keys` and an independent KDF computed from the capture. The provenance and hashes of the cifs ISFs are in [`isf/README.md`](isf/README.md).
+No plugin code had to change for Debian 6.1; only the cifs ISF differs. Kernel 5.15 needed one change: two members still have their older names there, `cifs_ses.status` (now `ses_status`) and `cifs_tcon.treeName` (now `tree_name`), and the plugin accepts both names. On all three kernels, the session key and the C2S and S2C keys matched `smbinfo keys`, and the derived keys matched an independent KDF computed from the capture. The signing key of AES-256 sessions does not verify the Samba server's signature (see [Validation](#validation)). The provenance and hashes of the cifs ISFs are in [`isf/README.md`](isf/README.md).
 
 The **kernel** ISF is found by Volatility itself, by banner. Put it in Volatility's `symbols/linux/` directory, or pass the directory that contains `linux/` with `-s` (for example `vol -s symbols …`; `-s` adds to the default symbol directories). If it is missing, Volatility stops before the plugin runs, with `Unsatisfied requirement plugins.Smb3Keys.kernel.layer_name` / `…symbol_table_name`. The **cifs** ISF is always passed explicitly with `--cifs-isf`.
 
@@ -345,20 +345,30 @@ Every recorded session was checked against the plugin's output:
 
 | Check | How |
 |---|---|
-| Ground truth | `smbinfo keys <file>` on the live client, just before acquisition |
-| Independent derivation | SP800-108 KDF (HMAC-SHA256) of the session key (`tools/kdf_check.py`, see below). SMB 3.1.1: with the pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages). SMB 3.0 and 3.0.2: with the fixed labels of MS-SMB2 3.2.5.3.1 (`SMB2AESCCM` with `ServerIn ` / `ServerOut`, `SMB2AESCMAC` with `SmbSign`) |
+| Ground truth (`smbinfo`) | `smbinfo keys` on the live client, just before acquisition: session key, C2S key and S2C key. Run on a file, except for the Windows 11 sample, where it was run on the mount point; that does not affect AES-128 keys (see below) |
+| Independent derivation (KDF) | SP800-108 KDF (HMAC-SHA256) of the session key (`tools/kdf_check.py`, see below). SMB 3.1.1: with the pre-authentication hash, computed from the capture (NEGOTIATE and SESSION_SETUP messages). SMB 3.0 and 3.0.2: with the fixed labels of MS-SMB2 3.2.5.3.1 (`SMB2AESCCM` with `ServerIn ` / `ServerOut`, `SMB2AESCMAC` with `SmbSign`) |
 | The keys decrypt | tshark decrypts each session's TCP stream with only that session's keys |
-| Signing key | AES-CMAC of the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`) |
+| Server signature | AES-CMAC of the final SESSION_SETUP response, the one signed message of a sealed session (`tools/verify_signing_key.py`) |
 
-| Memory image | Kernel | Server | Sessions | Ground truth | KDF | Decrypts | Signing key |
-|---|---|---|---|---|---|---|---|
-| public sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ | AES-128 ✅; AES-256: see below |
-| private sample | Ubuntu 6.8.0-149-generic | Windows 11 build 26100 | AES-128-GCM | ✅ | not run | ✅ | ✅ |
-| internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM | ✅ | ✅ | ✅ | ✅ |
-| internal sample | Debian 6.1.0-50-amd64 | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ | AES-128 ✅; AES-256: see below |
-| internal sample | Ubuntu 5.15.0-204-generic (22.04) | Samba 4.19.5 | AES-128-GCM + AES-256-GCM | ✅ | ✅ | ✅ (114 of 114) | AES-128 ✅; AES-256: see below |
-| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 | SMB 3.0, 3.0.2 and 3.1.1, each AES-128-CCM | ✅ | ✅ | ✅ (181 of 181 encrypted frames) | ✅ |
-| internal sample | Ubuntu 6.8.0-149-generic | Samba 4.19.5 AD DC | Kerberos: AES-128-GCM + AES-256-GCM | ✅ | ✅ (AES-256: from all 32 bytes of the key) | ✅ (120 of 120) | AES-128 ✅; AES-256: see below |
+| Sample | Availability | Session | `smbinfo` | KDF | Frames decrypted | Server signature |
+|---|---|---|---|---|---|---|
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 | publicly reproducible | AES-128-GCM | PASS | PASS | PASS, 51 of 51 | PASS |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 | publicly reproducible | AES-256-GCM | PASS | PASS | PASS, 51 of 51 | **MISMATCH** (see below) |
+| Ubuntu 6.8.0-149-generic, Windows 11 build 26100 | internally verified | AES-128-GCM | PASS | PASS | PASS, 78 of 78 | PASS |
+| Debian 6.1.0-50-amd64, Samba 4.19.5 (one session) | internally verified | AES-128-GCM | PASS | PASS | PASS, 57 of 57 | PASS |
+| Debian 6.1.0-50-amd64, Samba 4.19.5 (two sessions) | internally verified | AES-128-GCM | PASS | PASS | PASS, 51 of 51 | PASS |
+| Debian 6.1.0-50-amd64, Samba 4.19.5 (two sessions) | internally verified | AES-256-GCM | PASS | PASS | PASS, 51 of 51 | **MISMATCH** (see below) |
+| Ubuntu 5.15.0-204-generic (22.04), Samba 4.19.5 | internally verified | AES-128-GCM | PASS | PASS | PASS, 57 of 57 | PASS |
+| Ubuntu 5.15.0-204-generic (22.04), Samba 4.19.5 | internally verified | AES-256-GCM | PASS | PASS | PASS, 57 of 57 | **MISMATCH** (see below) |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 | internally verified | SMB 3.0, AES-128-CCM | PASS | PASS | PASS, 62 of 62 | PASS |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 | internally verified | SMB 3.0.2, AES-128-CCM | PASS | PASS | PASS, 62 of 62 | PASS |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 | internally verified | SMB 3.1.1, AES-128-CCM | PASS | PASS | PASS, 57 of 57 | PASS |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 AD DC | internally verified | Kerberos, AES-128-GCM | PASS | PASS | PASS, 60 of 60 | PASS |
+| Ubuntu 6.8.0-149-generic, Samba 4.19.5 AD DC | internally verified | Kerberos, AES-256-GCM | PASS | PASS | PASS, 60 of 60 | **MISMATCH** (see below) |
+
+- **MISMATCH is not a pass.** In the four AES-256 sessions the signing key was read correctly from memory and equals the KDF with `L = 256`, but the Samba server signs with `L = 128`, so the key does not verify the server's signature (see *Signing key of AES-256 sessions* below). The other nine sessions pass.
+- **N/A:** `smbinfo` does not print the signing key, so that column covers the session key and the two encryption keys only.
+- **Publicly reproducible** means that the sample can be downloaded and the checks repeated. **Internally verified** means that the sample is not published.
 
 The private and internal samples are not published: the private one contains data of the host machine, and the internal ones were only made for testing (other kernels, dialects and ciphers, Kerberos).
 
