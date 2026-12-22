@@ -574,3 +574,8 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** review eksternal. Teksnya disetujui Iqbal sebelum commit.
 - **Klaim yang dihapus karena salah atau terlalu kuat:** contoh TryHackMe "Block" (room itu memberi dump LSASS Windows, bukan image Linux), "without root on the original machine" (akuisisi memori biasanya butuh root), dan "any distribution" (hanya Ubuntu dan Debian yang teruji).
 - **Kode:** tidak berubah.
+
+## 2026-12-22 (commit 50): pengungkapan bantuan AI dikembalikan
+- **Apa:** README *Development process* dan WRITEUP §8 kembali menjelaskan bahwa entri ini dibuat dengan asisten AI, dan siapa mengerjakan apa. Pengungkapan itu sempat dihapus pada 22 Des.
+- **Kenapa:** keputusan Iqbal, setelah review eksternal.
+- **Untuk file ini:** penulis kode, tool, skrip uji, dan dokumen adalah asisten AI di bawah arahan Iqbal. Baris "Uji" tanpa nama di entri lama dijalankan asisten AI; yang dijalankan Iqbal ditandai "Hasil (Iqbal, …)". Entri lama tidak diubah.

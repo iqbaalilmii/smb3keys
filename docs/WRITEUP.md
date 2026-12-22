@@ -146,11 +146,18 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 ## 8. Development process
 
+I built this entry with an AI assistant, and this section says plainly who did what.
+
+**Me (Iqbal Ilmi).**
 - I chose this problem out of more than twenty candidate ideas, from a ranking that compared their novelty, feasibility and current DFIR needs.
 - I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
 - I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
 - I approved every change to my own machine.
 - I checked each feature myself, on my own Volatility installation, with a command and an expected result that `docs/DEVLOG.md` gives for it. I ran all thirteen of these verification rounds, and their results are recorded there.
+
+**The AI assistant.**
+- It did the background research, built and drove the lab VMs, and wrote the plugin, the tools, the validation scripts and this documentation, under my direction.
+- It explained each part to me, so that I understand what the code does and why.
 
 `docs/DEVLOG.md` (in Indonesian) has one entry per commit: what changed, why, how it was checked, and the result of my own verification. Mistakes are recorded there too, for example my first attempt at verification #5, which failed because my own Volatility installation did not have the Debian kernel ISF yet.
 
