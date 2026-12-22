@@ -183,7 +183,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 I developed `linux.smb3keys` with AI assistants. I chose the problem, set the scope and the acceptance criteria, and made the final decisions. The assistants did much of the background research, operated the lab under my direction, wrote the code and drafted the documentation.
 
-Because of that, no result was accepted on the assistant's word:
+Because of that, results had to be backed by evidence, not by the assistant's word:
 
 - **Feasibility first.** Before any feature was built, a prototype had to load the `cifs.ko` types, find a live session in a real memory image, and decrypt a real capture with the recovered keys.
 - **Independent checks.** In all 13 recorded sessions, the encryption keys match the live kernel's own answer and decrypt the capture. Section 4 also lists what did not match.
