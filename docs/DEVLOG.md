@@ -579,3 +579,12 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Apa:** README *Development process* dan WRITEUP §8 kembali menjelaskan bahwa entri ini dibuat dengan asisten AI, dan siapa mengerjakan apa. Pengungkapan itu sempat dihapus pada 22 Des.
 - **Kenapa:** keputusan Iqbal, setelah review eksternal.
 - **Untuk file ini:** penulis kode, tool, skrip uji, dan dokumen adalah asisten AI di bawah arahan Iqbal. Baris "Uji" tanpa nama di entri lama dijalankan asisten AI; yang dijalankan Iqbal ditandai "Hasil (Iqbal, …)". Entri lama tidak diubah.
+
+## 2026-12-22 (commit 51): batas kesimpulan
+- **Apa:**
+  - WRITEUP: "Interpreting the output" (apa yang didukung dan tidak didukung tiap kolom), "Limitations and threats to validity", dan tabel status keempat temuan ("Not yet confirmed upstream"). Ringkasannya ada di README.
+  - `make_module_isf.sh`: "demonstrated on `cifs.ko` and `ksmbd.ko`", bukan "any module".
+  - Referensi TryHackMe dihapus, karena sejak commit 49 tidak dirujuk lagi.
+  - WRITEUP §8: commit yang hanya mencatat hasil verifikasi memang tidak punya entri sendiri di file ini.
+- **Kenapa:** review eksternal; batas-batas ini belum tertulis lengkap.
+- **Kode:** tidak berubah.

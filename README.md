@@ -128,7 +128,7 @@ It needs two symbol tables (ISF files):
 | ISF | Describes | Where to get it | How Volatility finds it |
 |---|---|---|---|
 | kernel ISF | `vmlinux` types and symbols | [Abyss-W4tcher/volatility3-symbols](https://github.com/Abyss-W4tcher/volatility3-symbols), or dwarf2json on the kernel's debug `vmlinux` | by banner: put it in `volatility3/symbols/linux/`, or pass the directory that contains `linux/` with `-s` |
-| cifs ISF | types of the `cifs.ko` module | `isf/` for the tested kernels; `tools/make_cifs_isf.sh` for any other kernel (check it with `tools/check_module_isf.py`) | always passed with `--cifs-isf` |
+| cifs ISF | types of the `cifs.ko` module | `isf/` for the tested kernels; `tools/make_cifs_isf.sh` for other kernels, tested with Ubuntu and Debian packages (check it with `tools/check_module_isf.py`) | always passed with `--cifs-isf` |
 
 ## Usage and output
 
@@ -161,6 +161,15 @@ vol [-s <symbol dir>] [-p <plugin dir>] [-o <output dir>] -f <memory image> \
 | `Note` | | notes on a Kerberos key longer than 16 bytes and on the AES-256 signing key, or a warning that the values are implausible |
 
 Add `-r pretty` for aligned columns.
+
+### Interpreting the output
+
+- A row shows that a session was in the kernel client's list when the image was taken. It does **not** show that a particular file was accessed: that comes from the decrypted capture.
+- **No rows is not proof of no SMB activity.** The kernel frees and zeroes a session after its last unmount, and userland clients are not covered.
+- `User` can be the **local** user (for example `root`) for a Kerberos session, not the principal.
+- `Cipher` is what was negotiated; it does not show by itself that the traffic was encrypted.
+
+The [write-up](docs/WRITEUP.md#interpreting-the-output) lists this for every column.
 
 ## Decrypting a capture
 
@@ -264,7 +273,7 @@ UBUNTU_VERSION=6.8.0-149.149 tools/make_cifs_isf.sh 6.8.0-149-generic ./dwarf2js
 apt-get download linux-image-6.1.0-50-amd64-dbg
 tools/make_cifs_isf.sh 6.1.0-50-amd64 ./dwarf2json isf/ linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb
 
-# Any other distribution: pass a cifs.ko that still has DWARF debug info
+# Other distributions (not tested): pass a cifs.ko that still has DWARF debug info
 tools/make_cifs_isf.sh <release> ./dwarf2json isf/ /path/to/cifs.ko
 ```
 
@@ -282,7 +291,7 @@ python3 tools/check_module_isf.py isf/cifs-6.8.0-149-generic.json.xz /path/to/sy
 
 ## Reusing the approach for other kernel modules
 
-Most of the work behind this plugin is not specific to SMB. It is about reading the structs of a **loadable module**, which the kernel ISF does not describe. The same three steps apply to any module.
+Most of the work behind this plugin is not specific to SMB. It is about reading the structs of a **loadable module**, which the kernel ISF does not describe. The steps below were demonstrated on `cifs.ko` and `ksmbd.ko`; other modules have not been tried.
 
 1. **Build a module ISF** with `tools/make_module_isf.sh <module> <kernel release> <dwarf2json> <out_dir> [<debug package or debug .ko>]`. It refuses a file whose `.modinfo` names another module or whose `vermagic` names another kernel, and it records the kernel release in the ISF. `make_cifs_isf.sh` is this script with the module fixed to `cifs`.
 2. **Check it against the kernel ISF** with `python3 tools/check_module_isf.py <module ISF> <kernel ISF>`. A `.ko` is a relocatable object, so its DWARF is only right if relocations were applied. Every type the module shares with the kernel (`list_head`, `module`, `task_struct`, …) must have the same size and field offsets in both ISFs. The tool also checks the release against the kernel ISF's `linux_banner`, and lists **name clashes**: structs the module defines with a name the kernel uses for a different struct. Exit status 0 means every shared type matches.
@@ -304,6 +313,7 @@ Only the ISF steps have been tried on a second module (`ksmbd`); no plugin reads
 
 ## Limitations
 
+- **Lab images only:** thirteen sessions from virtual machines, on three kernels of two distributions. Only the public sample can be checked by others (see the [write-up](docs/WRITEUP.md#7-limitations-and-threats-to-validity)).
 - **x86-64 only.** The plugin requires an Intel64 kernel layer.
 - **The kernel must be built with `CONFIG_KALLSYMS_ALL=y`.** Without it, the kernel drops the module's data symbols, including `cifs_tcp_ses_list`, from the module's symbol table after loading (`is_core_symbol()` in `kernel/module/kallsyms.c`), and the plugin reports that the list was not found.
 - **It needs the cifs ISF of the exact kernel build**, and building one needs the distribution's kernel debug package (or a `cifs.ko` with debug info).
