@@ -181,19 +181,14 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 ## 8. Development process
 
-I built this entry with an AI assistant, and this section says plainly who did what.
+I developed `linux.smb3keys` with AI assistants. I chose the problem, set the scope and the acceptance criteria, and made the final decisions. The assistants did much of the background research, operated the lab under my direction, wrote the code and drafted the documentation.
 
-**Me (Iqbal Ilmi).**
-- I chose this problem out of more than twenty candidate ideas, from a ranking that compared their novelty, feasibility and current DFIR needs.
-- I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
-- I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
-- I approved every change to my own machine.
-- I checked the features myself, on my own Volatility installation, in thirteen verification rounds. The results, including one failed first attempt, are in [`docs/VALIDATION.md`](VALIDATION.md#verification-rounds).
+Because of that, no result was accepted on the assistant's word:
 
-**The AI assistant.**
-- It did the background research, built and drove the lab VMs, and wrote the plugin, the tools, the validation scripts and this documentation, under my direction.
-- It prepared the commands and the expected results for my verification rounds.
-- It explained each part to me, so that I understand what the code does and why.
+- **Feasibility first.** Before any feature was built, a prototype had to load the `cifs.ko` types, find a live session in a real memory image, and decrypt a real capture with the recovered keys.
+- **Independent checks.** In all 13 recorded sessions, the encryption keys match the live kernel's own answer and decrypt the capture. Section 4 also lists what did not match.
+- **My own runs.** I ran thirteen verification rounds on my own Volatility installation. The results are in [`docs/VALIDATION.md`](VALIDATION.md#verification-rounds).
+- **Corrected claims.** The first prior-art search missed FKIE's work. I found it, and the novelty claim was narrowed. An early version of finding 5.1 blamed the kernel, and was corrected after checking the MS-SMB2 specification.
 
 ## 9. The memory sample
 
