@@ -334,6 +334,7 @@ Bagian non-Kerberos dari prioritas 3.
 - **Verifikasi Iqbal #9:**
   `vol3 -s <symbols> -p smb3keys/plugins -f lab/samples-internal/2026-12-14_ccm-3sessions/smb3-ccm.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
   Harapan: 3 baris, dialek `0x0300`, `0x0302`, `0x0311`, cipher `AES-128-CCM`. Kolom Session key, C2S key, S2C key sama dengan `Session Key`, `ServerIn  Key`, `ServerOut key` di `ground_truth_keys.txt` folder yang sama.
+  - **Hasil (Iqbal, 22 Des 2026, `vol3` develop 2.29.0):** ✅ 3 sesi, `AES-128-CCM`, `Note` kosong: `8f1322c100000000` (`0x0311`), `cf97db7100000000` (`0x0302`), `334e386800000000` (`0x0300`). 9 dari 9 key di `ground_truth_keys.txt` ada di output, masing-masing di kolom yang benar (Session key, C2S = `ServerIn`, S2C = `ServerOut`).
 
 ## 2026-12-14 (commit 24): Kerberos teruji; perbaikan file kunci Wireshark untuk FullSessionKey (v0.8.0)
 Bagian Kerberos dari prioritas 3. Selesai pada 14 Des, jauh sebelum time-box 18 Des malam.
