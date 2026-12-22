@@ -210,6 +210,12 @@ Commit `cac47fb` tidak punya entri sendiri. Waktu itu perubahannya hanya disebut
   - `SHA256SUMS` sample tidak berubah (3 file data; `sha256sum -c` OK).
 - **Masih placeholder:** `<repository URL>` dan link unduhan sample. Keduanya diisi saat submit.
 - **Perintah verifikasi #6 untuk Iqbal:** ikuti *Quick start* di README dari nol di direktori baru, dengan `vol3` milikmu di tempat `vol`, tanpa bantuan. Catat setiap langkah yang membingungkan atau gagal.
+  - **Hasil (Iqbal, 22 Des 2026, `vol3` develop 2.29.0 `d65e75a`, tshark 4.6.10):** ✅ di folder baru `lab/tmp/verif6`, dengan clone dari commit `8eaa92b`.
+    - `sha256sum -c` sample (3 file) dan ISF kernel yang diunduh: OK.
+    - Dua sesi; output plugin sama persis dengan `expected_output.txt` (`diff` kosong).
+    - tshark dengan `out/tshark_args.txt`: 4 baris Read/Write (frame 89, 95, 108, 121).
+    - `--export-objects`: 4 file, termasuk `RAHASIA-LAB: proyek fiktif ORION, kode 7731`.
+  - **Beda dari README:** clone dari folder lokal (repo belum publik), sample lewat symlink, `--cache-path` di D, dan `tee` + `diff` ditambahkan. Perintahnya sudah disiapkan sebelumnya, jadi ini bukan uji "tanpa bantuan" seperti rencana awal. Iqbal tidak melaporkan langkah yang membingungkan. Clone dari URL GitHub dan unduhan sample belum teruji.
 
 ## 2026-12-14 (commit 19): write-up, demo, dan koreksi dokumentasi
 - **Apa:**
