@@ -499,3 +499,12 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Apa:** kata-kata di README, WRITEUP, dan DEVLOG dirapikan. Kode tidak berubah.
 - **Kenapa:** keputusan Iqbal, 22 Des.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-22 (commit 33): README, bagian "Third-party components"
+- **Apa:** asal, versi paket, dan lisensi ketiga ISF di `isf/`; komponen yang dipakai tetapi tidak disertakan (Volatility 3, dwarf2json, tshark, `cryptography`); logika dan konstanta yang mengikuti source kernel; catatan paten MS-SMB2.
+- **Kenapa:** ICLA §5 meminta detail lisensi dan pembatasan pihak ketiga. `isf/` ditandai "Submitted on behalf of a third-party" sesuai §7, dan baris donasi dinyatakan tidak mencakupnya.
+- **Catatan:** §7 meminta karya seperti itu dikirim "separately from any Contribution". `isf/` tetap di repo supaya Quick start jalan; rencananya disebut terpisah di email submission. Apakah itu cukup belum ditanyakan ke panitia.
+- **Uji:**
+  - Nama dan versi paket sama dengan `isf/README.md`; ketiga ISF berisi 0 simbol.
+  - SPDX `LGPL-2.1` dicek di `cifsglob.h` v5.15, v6.1, v6.8, dan di v6.8 juga `cifspdu.h`, kedua `smb2pdu.h`, `smb2transport.c`, `smb2pdu.c`, `cifsfs.c`. Lisensi kernel: docs.kernel.org *Linux kernel licensing rules*.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).

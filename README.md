@@ -36,6 +36,7 @@ Tested on Ubuntu 24.04 (kernel 6.8.0-149-generic), Ubuntu 22.04 (5.15.0-204-gene
 - [Related work](#related-work)
 - [Development process](#development-process)
 - [License](#license)
+- [Third-party components](#third-party-components)
 
 ## Why this plugin
 
@@ -450,3 +451,22 @@ BSD-2-Clause-Patent; see [`LICENSE`](LICENSE). Copyright (c) 2026 Iqbal Ilmi (4B
 Donated under Volatility Foundation, Inc. Individual Contributor Licensing Agreement.
 
 This is the license that the Volatility Software License 1.0 (section *Contributing*) applies to code contributed to the Volatility Foundation.
+
+## Third-party components
+
+**`isf/*.json.xz`: Submitted on behalf of a third-party: the Linux kernel developers.** These files are not original work of this project, and the donation line above does not cover them. They are type layouts (names, sizes, offsets, enum values; no code and no symbols) that dwarf2json 0.9.0 extracted from the debug information of `cifs.ko` in these packages:
+
+| ISF | Distribution package | Version |
+|---|---|---|
+| `cifs-6.8.0-149-generic` | Ubuntu `linux-image-unsigned-6.8.0-149-generic-dbgsym` | 6.8.0-149.149 |
+| `cifs-5.15.0-204-generic` | Ubuntu `linux-image-unsigned-5.15.0-204-generic-dbgsym` | 5.15.0-204.214 |
+| `cifs-6.1.0-50-amd64` | Debian `linux-image-6.1.0-50-amd64-dbg` | 6.1.176-1 |
+
+The Linux kernel is licensed under GPL-2.0 (with the syscall note); the SMB client sources checked for this project carry `SPDX-License-Identifier: LGPL-2.1`. Hashes are in [`isf/README.md`](isf/README.md), and `tools/make_cifs_isf.sh` rebuilds the files from the packages.
+
+Used, but not included in this repository:
+
+- **Volatility 3** and **dwarf2json** (Volatility Software License 1.0). The plugin imports Volatility 3; dwarf2json is a separate program.
+- **tshark / Wireshark**, a separate program, and the Python package **`cryptography`** (Apache-2.0 OR BSD-3-Clause), both needed only by some tools and for decryption.
+
+The `Auth` column follows the logic of the kernel's `smb2_select_sectype()`, and the constants come from the kernel's SMB client headers. `tools/kdf_check.py` implements the key derivation of Microsoft's [MS-SMB2]; its notice says that Microsoft has patents that might cover implementations. Product names are trademarks of their owners.
