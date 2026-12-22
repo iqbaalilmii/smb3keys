@@ -401,6 +401,8 @@ Bug di tool prioritas 2, ditemukan saat mulai prioritas 4 (kernel 5.15).
   - URL dengan `UBUNTU_VERSION=6.8.0-149.149` → HTTP 200, ukuran 1 748 592 812 byte, sama dengan `.ddeb` yang dulu dipakai untuk ISF di `isf/`.
   - `bash -n` dan usage text kedua skrip OK.
 - **Verifikasi Iqbal #11** (cukup cek perilaku, tanpa download besar): `TMPDIR=$PWD/lab/tmp smb3keys/tools/make_cifs_isf.sh 6.8.0-149-generic lab/bin/dwarf2json lab/tmp/x` (dari `/mnt/d/ctf/Vol3-Plugin-Contest`; `TMPDIR` supaya folder kerja skrip juga di D). Harapan: daftar dua versi, pesan `Run again with UBUNTU_VERSION=…`, exit 2 (`echo $?`).
+  - **Hasil (Iqbal, 22 Des 2026):** ✅ dua versi terdaftar (`6.8.0-149.149`, `6.8.0-149.149~22.04.1`), pesan `Run again with UBUNTU_VERSION=<version> …`, exit 2, tanpa download.
+  - Cek tambahan "folder output kosong" (`ls -A … | wc -l`) mencetak `1`, bukan `0`. Penyebabnya perintah cek itu, bukan tool: `ls` Iqbal adalah alias `ls -lah`, sehingga baris `total 0` ikut terhitung. `find` mengonfirmasi folder itu berisi 0 file.
 
 ## 2026-12-14 (commit 26): kernel 5.15 (Ubuntu 22.04) didukung dan teruji (v0.9.0)
 Prioritas 4; syaratnya terpenuhi karena prioritas 3 selesai 14 Des. D: sudah 60 GB, jadi dibuat VM sungguhan, bukan kernel 22.04 yang ditempel di VM 24.04.
