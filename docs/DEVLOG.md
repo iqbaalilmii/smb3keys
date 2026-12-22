@@ -510,3 +510,9 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
   - Nama dan versi paket sama dengan `isf/README.md`; ketiga ISF berisi 0 simbol.
   - SPDX `LGPL-2.1` dicek di `cifsglob.h` v5.15, v6.1, v6.8, dan di v6.8 juga `cifspdu.h`, kedua `smb2pdu.h`, `smb2transport.c`, `smb2pdu.c`, `cifsfs.c`. Lisensi kernel: docs.kernel.org *Linux kernel licensing rules*.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-22 (commit 35): riwayat commit dirapikan
+- **Apa:** pesan commit dan teks dokumen di commit lama dirapikan, dan rujukan hash di file ini disesuaikan. Riwayat ditulis ulang.
+- **Kenapa:** keputusan Iqbal, 22 Des. Repo belum pernah dipublikasikan.
+- **Yang tidak berubah:** urutan, tanggal, dan penulis commit; file kode, tool, `isf/`, dan `LICENSE` di setiap commit.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
