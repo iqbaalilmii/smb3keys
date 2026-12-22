@@ -380,6 +380,7 @@ Bagian Kerberos dari prioritas 3. Selesai pada 14 Des, jauh sebelum time-box 18 
   - 2 baris `Kerberos`; Session key sesi AES-256 64 hex (32 byte), sesi AES-128 32 hex (sama dengan `smbinfo`);
   - baris `c33e81c200000000` di `out-krb/smb2_seskey_list` berbentuk `c33e81c200000000,,…` (session key kosong);
   - perintah tshark mencetak `120`.
+  - **Hasil (Iqbal, 22 Des 2026, `vol3` develop 2.29.0, tshark 4.6.10):** ✅ 2 sesi `Kerberos`; Session key `c33e81c200000000` (AES-256-GCM) 64 hex, `63aed79c00000000` (AES-128-GCM) 32 hex; 6 dari 6 key `ground_truth_keys.txt` cocok; session key sesi AES-256 kosong di `smb2_seskey_list`; tshark mendekripsi 120 frame.
 
 ## 2026-12-14 (commit 25): `make_module_isf.sh` menanyakan versi paket Ubuntu ke Launchpad
 Bug di tool prioritas 2, ditemukan saat mulai prioritas 4 (kernel 5.15).
