@@ -597,3 +597,12 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** review eksternal; juri bisa mengulang tiga jaminan terpenting dengan satu perintah.
 - **Uji (asisten AI, 22 Des, `vol3` develop 2.29.0):** tiga PASS, exit 0, 2 menit 40 detik (satu kali pengukuran). Versi pertama yang berurutan butuh 3 menit 56 detik; sekarang cek 2 dan 3 berjalan bersamaan.
 - **Jalur gagal**, diuji dengan Volatility tiruan: output berbeda, Volatility exit 1, pesan penolakan hilang, key tercetak dengan ISF salah, password tidak terbaca, file dump tidak lengkap, password bocor sebagai teks, dan sebagai hex. Semuanya FAIL dengan exit 1.
+
+## 2026-12-22 (commit 53): README diringkas; `docs/VALIDATION.md`
+- **Apa:**
+  - Bagian utama README sekarang berurutan: masalah, contoh, quick start, kernel yang diuji, ringkasan validasi, limitations, related work, proses pengembangan, lisensi. Bagian acuan (instalasi, kolom, dekripsi, password, cara kerja, detail limitations, troubleshooting, sample) ada di *Reference*.
+  - Detail validasi pindah ke `docs/VALIDATION.md`. Cara membangun ISF, tabel offset, dan pemakaian ulang untuk modul lain pindah ke `isf/README.md`.
+  - README memuat ringkasan regression test dan waktu jalannya, dari pengukuran di commit 52.
+- **Kenapa:** review eksternal; juri harus bisa memahami plugin ini dalam sekitar lima menit.
+- **Uji (asisten AI):** tiap kalimat README lama dicari di dokumen baru; yang tidak ada persis sama hanya kalimat yang ditulis ulang. Semua link relatif dan anchor valid. Perintah Quick start tidak berubah; hanya komentar langkah 1 yang sekarang memuat link sample.
+- **Verifikasi #6** diulang Iqbal setelah commit ini, karena README berubah.
