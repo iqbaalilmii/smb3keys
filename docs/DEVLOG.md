@@ -315,6 +315,7 @@ Prioritas 2 dari rencana yang Iqbal setujui: menonjolkan kontribusi yang lebih u
 - **Verifikasi Iqbal #8:**
   `python3 smb3keys/tools/check_module_isf.py smb3keys/isf/cifs-6.8.0-149-generic.json.xz <symbols>/linux/Ubuntu_6.8.0-149-generic_6.8.0-149.149_amd64.json.xz`
   Harapan: `release 6.8.0-149-generic found…` dan `shared types 1016, field offsets compared 7020, offset differences 0, size differences 0`, exit 0.
+  - **Hasil (Iqbal, 22 Des 2026, Python 3.14.10):** ✅ release ditemukan di `linux_banner`; 1016 tipe, 7020 offset, 0 beda offset, 0 beda ukuran; `list_head` 16, `module` 1280, `task_struct` 13760 byte di kedua ISF; exit 0.
 
 ## 2026-12-14 (commit 23): SMB 3.0, 3.0.2 dan AES-128-CCM teruji (tanpa perubahan kode)
 Bagian non-Kerberos dari prioritas 3.
