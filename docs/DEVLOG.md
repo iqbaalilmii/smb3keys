@@ -285,6 +285,8 @@ Pemicu: review dari luar (ditempel Iqbal) yang meminta klaim diverifikasi. Ini p
 - **Verifikasi Iqbal #7** (dengan `vol3` milikmu, yaitu develop `d65e75a`):
   `vol3 -s <symbols> -p smb3keys/plugins -f <sample>/smb3-client.lime linux.smb3keys.Smb3Keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz`
   Yang dicek: dua baris sesi, dan kolom `Note` baris AES-256 berbunyi "…a Samba 4.19.5 server signs with L=128".
+  - **Hasil (Iqbal, 22 Des 2026, Volatility release 2.28.2, Python 3.14.10):** ✅ banner `Volatility 3 Framework 2.28.2`; dua sesi; semua baris setelah banner sama persis dengan `expected_output.txt`, termasuk teks `Note`.
+  - **Beda dari perintah di atas:** yang dijalankan release 2.28.2 (`lab/tools/vol-2.28.2`), bukan `vol3` develop. Versi develop dengan sample yang sama sudah terbukti di verifikasi #6, sedangkan 2.28.2 adalah yang diperbaiki commit ini.
 
 ## 2026-12-14 (commit 22): teknik module-ISF jadi tool umum (`make_module_isf.sh`, `check_module_isf.py`)
 Prioritas 2 dari rencana yang Iqbal setujui: menonjolkan kontribusi yang lebih umum dari satu plugin, supaya entri ini tidak terbaca sebagai "XFRM versi SMB".
