@@ -565,3 +565,12 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Uji (asisten AI, 22 Des, tshark 4.6.10, pcap lama):** untuk ke-13 sesi, frame yang didekripsi hanya dengan key sesi itu: 51+51, 78, 57, 51+51, 57+57, 62+62+57, 60+60. KDF 13 dari 13. Tanda tangan server: 9 cocok, 4 tidak (semua AES-256; dengan `L=128` cocok).
 - **KDF sample Windows 11 (baru, disetujui Iqbal):** C2S, S2C, dan signing key `== given`, tanda tangan frame 10 terverifikasi, exit 0. Kontrol negatif (C2S diubah satu digit): MISMATCH, exit 1. Key tidak ditulis di sini karena sample itu privat.
 - **Kode plugin:** tidak berubah.
+
+## 2026-12-22 (commit 49): pembuka dan "Why this entry deserves to win" ditulis ulang
+- **Apa:**
+  - WRITEUP Summary dibuka dari masalahnya: key ada di memori selama share ter-mount, dan belum ada tool publik yang diketahui mengambilnya.
+  - WRITEUP §6 mengikuti lima kriteria kontes; tiap klaim menunjuk ke bagian buktinya.
+  - XFRM Inspector tidak lagi dipakai sebagai argumen. Penyebutannya netral di *Related work* (README dan WRITEUP) dan di referensi.
+- **Kenapa:** review eksternal. Teksnya disetujui Iqbal sebelum commit.
+- **Klaim yang dihapus karena salah atau terlalu kuat:** contoh TryHackMe "Block" (room itu memberi dump LSASS Windows, bukan image Linux), "without root on the original machine" (akuisisi memori biasanya butuh root), dan "any distribution" (hanya Ubuntu dan Debian yang teruji).
+- **Kode:** tidak berubah.

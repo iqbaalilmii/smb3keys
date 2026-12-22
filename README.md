@@ -461,6 +461,7 @@ The account `labuser` and its password are lab-only dummies, and the Samba accou
 - **Aurélien Aptel (SUSE), 2017**: a gdb script that reads `cifs.ko` session keys through `/proc/kcore` on a live system, with hard-coded offsets ([samba-technical, 24 May 2017](https://lists.samba.org/archive/samba-technical/2017-May/120755.html)). The same work added `CONFIG_CIFS_DEBUG_DUMP_KEYS` to the kernel.
 - **`smbinfo keys`** (cifs-utils) with the ioctls `CIFS_DUMP_KEY` and `CIFS_DUMP_FULL_KEY`: the standard way to get the keys from a live, still-mounted client.
 - **Wireshark's SMB2 decryption** (`smb2_seskey_list`) and the Samba wiki page [Wireshark Decryption](https://wiki.samba.org/index.php/Wireshark_Decryption) describe the key formats the plugin writes.
+- **[XFRM Inspector](https://github.com/monkeywave/XFRM-Inspector/)** (D. Baier) extracts IPsec keys and security associations from the kernel's XFRM subsystem, so that captured ESP traffic can be decrypted. It takes the same memory-to-network approach for IPsec; `linux.smb3keys` handles the SMB client, whose structs are in a kernel module.
 
 ## Development process
 

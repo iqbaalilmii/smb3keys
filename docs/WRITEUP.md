@@ -4,9 +4,9 @@
 
 ## Summary
 
-`linux.smb3keys` is a Volatility 3 plugin that recovers the keys of every SMB3 session of the Linux kernel SMB client (`cifs.ko`) from a memory image. With those keys, Wireshark decrypts the matching SMB3 traffic, so an analyst can see again which files were read and written over an encrypted share.
+When a Linux machine mounts an encrypted SMB3 share, the kernel client (`cifs.ko`) keeps the session keys in kernel memory for as long as the share is mounted, so a memory image taken during that time can contain them. To my knowledge, no public tool extracted them from an image before this plugin. The closest work, by Fraunhofer FKIE (IMF 2026), covers userland Samba and Windows LSASS and states that `cifs.ko` is out of its scope. `linux.smb3keys` is a Volatility 3 plugin that recovers these keys, so that Wireshark can decrypt the matching capture.
 
-To my knowledge, no public tool recovered the keys of the kernel client from a memory image before this plugin; the known approaches read them on the running machine. The closest offline work, by Fraunhofer FKIE (IMF 2026), covers userland Samba and Windows LSASS and explicitly leaves `cifs.ko` out. `linux.smb3keys` fills that gap. Along the way, reading the structs of a loadable module, which the kernel ISF does not describe, became a reusable recipe with its own tools: one builds a checked ISF for any module, the other verifies it against the kernel ISF. It was tested on three kernels (Ubuntu 6.8 and 5.15, Debian 6.1), against two server implementations (Samba, also as an Active Directory domain controller, and Windows 11), with the dialects SMB 3.0, 3.0.2 and 3.1.1, the ciphers AES-128-CCM, AES-128-GCM and AES-256-GCM, and both NTLMSSP and Kerberos. In all thirteen recorded sessions, the session key and the two encryption keys match what the kernel reports on the live system, the derived keys match a separate re-derivation, and the encrypted frames decrypt. The signing key also verifies the server's signature in the nine AES-128 sessions, but not in the four AES-256 sessions, where the kernel and Samba derive it differently (5.1). A public memory sample with its capture and ground truth is included.
+Along the way, reading the structs of a loadable module, which the kernel ISF does not describe, became a reusable recipe with its own tools: one builds a checked ISF for any module, the other verifies it against the kernel ISF. It was tested on three kernels (Ubuntu 6.8 and 5.15, Debian 6.1), against two server implementations (Samba, also as an Active Directory domain controller, and Windows 11), with the dialects SMB 3.0, 3.0.2 and 3.1.1, the ciphers AES-128-CCM, AES-128-GCM and AES-256-GCM, and both NTLMSSP and Kerberos. In all thirteen recorded sessions, the session key and the two encryption keys match what the kernel reports on the live system, the derived keys match a separate re-derivation, and the encrypted frames decrypt. The signing key also verifies the server's signature in the nine AES-128 sessions, but not in the four AES-256 sessions, where the kernel and Samba derive it differently (5.1). A public memory sample with its capture and ground truth is included.
 
 ## 1. Motivation
 
@@ -127,19 +127,11 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 ## 6. Why this entry deserves to win
 
-- **Creativity.** Last year's winner, XFRM Inspector, showed that keys held by the Linux kernel connect memory forensics to network forensics, for IPsec. `linux.smb3keys` applies that idea to SMB3, the file-sharing protocol of Windows networks, which Linux machines use too. The more general contribution is how it gets there: it reads the structures of a loadable module, which the kernel ISF does not describe, and makes that a checked, repeatable recipe. A module ISF is built with its release and module name verified, cross-checked against the kernel ISF type by type, refused at run time if it belongs to another kernel, and the module's static variables are found without Volatility's 4096-symbol cut-off. These steps are separate tools, already run on a second module (`ksmbd.ko`), so the next plugin for a kernel module does not start from zero.
-- **Usefulness.** It answers a concrete question in incident response (what moved over an encrypted share) with evidence that responders already collect: a memory image and a capture. It works offline, after the fact, without root on the original machine. It also shows who was connected to which server and share, and its output goes straight into Wireshark. It is equally useful for CTF challenges built on encrypted SMB, such as TryHackMe's "Block".
-- **Effort.**
-  - **Lab:** four VMs; three kernels of two distributions; Samba as a file server and as an AD DC, and Windows 11; three dialects, three ciphers, two authentication protocols.
-  - **Independent checks:** a KDF and CMAC check written from the specification (`tools/kdf_check.py`, `tools/verify_signing_key.py`).
-  - **ISF validation:** the module ISFs were cross-validated field by field against the kernel ISF.
-  - **Analysis:** four findings (section 5) were traced to the exact kernel, Volatility and Wireshark code.
-- **Completeness.**
-  - **Features:** key files for Wireshark and tshark, guarded password output.
-  - **ISF handling:** an ISF build tool for any distribution, with a `vermagic` check; refusal of mismatched ISFs; plausibility checks.
-  - **Tests:** a tested error matrix, and three tested kernels with their ISFs in the repository.
-  - **Sample:** a public memory sample with its capture, ground truth and expected output.
-- **Clarity of documentation.** The README has a quick start that was tested step by step in a clean directory, the meaning and kernel source of every output column, a troubleshooting table for every warning and error the plugin prints, and the validation evidence. Every commit is logged in `docs/DEVLOG.md`.
+- **Creativity.** The plugin reads a client that the closest published work leaves out (section 1). Its structs are in a loadable module that the kernel ISF does not describe, so it uses a second, checked ISF (3.1), refuses one from another kernel release (3.3), and finds the module's list head past Volatility's 4096-symbol limit (3.2). The ISF steps were demonstrated on `cifs.ko` and `ksmbd.ko`.
+- **Usefulness.** It answers a concrete incident-response question: what moved over an encrypted share? It needs a memory image and a matching capture; in the public sample, the recovered keys decrypt all 102 encrypted frames and reveal the four files that were read or written (section 2).
+- **Effort.** Thirteen sessions were recorded on three kernels, with three dialects, three ciphers and two authentication protocols. Section 4 shows each check per session, including the four signing-key mismatches. Section 5 traces four findings to source code.
+- **Completeness.** The repository has the plugin, ISFs for the three tested kernels, tools to build and check others, and key files for Wireshark and tshark. Error handling was tested in nine cases (3.3). The public sample comes with its capture, ground truth and expected output (section 9).
+- **Clarity of documentation.** The README has a quick start on the public sample, the source of every output column and a troubleshooting table. `tools/kdf_check.py` lets a reader repeat the key derivation check.
 
 ## 7. Limitations and future work
 
@@ -154,7 +146,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 ## 8. Development process
 
-- I chose this problem out of more than twenty candidate ideas, from a ranking that compared them with past winners and with current DFIR needs.
+- I chose this problem out of more than twenty candidate ideas, from a ranking that compared their novelty, feasibility and current DFIR needs.
 - I found the closest prior art (FKIE) myself and decided how to position the plugin against it.
 - I set the scope, the order of the features and the time boxes, and the rules for the samples: no personal data in them, and nothing published before submission.
 - I approved every change to my own machine.
@@ -174,6 +166,10 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 
 The README describes how it was recorded and what it contains. Download: [Google Drive folder](https://drive.google.com/drive/folders/1yfDQa8pd71SSisoO48EjI6pAgJ7pcsDs) (2 GB).
 
+## Related work
+
+Section 1 describes the existing ways to get SMB3 keys. For another protocol, XFRM Inspector (D. Baier) takes the same memory-to-network approach: it extracts IPsec keys from the kernel's XFRM subsystem so that captured ESP traffic can be decrypted.
+
 ## References
 
 - Volatility 3: https://github.com/volatilityfoundation/volatility3
@@ -182,7 +178,7 @@ The README describes how it was recorded and what it contains. Download: [Google
 - Samba wiki, Wireshark Decryption: https://wiki.samba.org/index.php/Wireshark_Decryption
 - Maveris Labs, on decrypting SMB3 traffic from a capture alone (Medium): https://medium.com/maverislabs/decrypting-smb3-traffic-with-just-a-pcap-absolutely-maybe-712ed23ff6a2
 - TryHackMe "Block" write-up: https://0xb0b.gitbook.io/writeups/tryhackme/2024/block
-- D. Baier, XFRM Inspector (1st place, 2025 Volatility Plugin Contest): https://github.com/monkeywave/XFRM-Inspector/
+- D. Baier, XFRM Inspector: https://github.com/monkeywave/XFRM-Inspector/
 - Microsoft, [MS-SMB2] Server Message Block (SMB) Protocol Versions 2 and 3, sections 2.2.41, 3.1.4.2, 3.2.5.3.1: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-smb2/
 - Linux v6.8 source: `fs/smb/client/` (`cifsglob.h`, `smb2transport.c`, `smb2pdu.c`, `misc.c`, `ioctl.c`) and `kernel/module/kallsyms.c`, https://github.com/torvalds/linux/tree/v6.8; v5.15: `fs/cifs/`
 - Linux commit 5be7a0cef322 (Kerberos with AES-256, May 2026): https://github.com/torvalds/linux/commit/5be7a0cef322
