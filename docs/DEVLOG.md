@@ -494,3 +494,8 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
   - `vol -p plugins linux.smb3keys.Smb3Keys -h` memuat plugin.
   - Catatan lab: `lab/venv` tidak bisa dipakai lagi, karena Python 3.14 yang dipakai saat venv dibuat sudah tidak ada di sistem (`/usr/bin/python3` sekarang 3.13). Uji muat dijalankan dengan Python 3.13 sistem + `PYTHONPATH` ke clone `volatility3/` dan site-packages venv.
 - **Perintah verifikasi untuk Iqbal:** tidak ada yang baru. Cukup cek baris 1–3 salah satu file kode.
+
+## 2026-12-22 (commit 32): perapian kata di dokumen
+- **Apa:** kata-kata di README, WRITEUP, dan DEVLOG dirapikan. Kode tidak berubah.
+- **Kenapa:** keputusan Iqbal, 22 Des.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
