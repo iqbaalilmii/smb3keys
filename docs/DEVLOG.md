@@ -548,3 +548,8 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Sumber isi:** nama struct dan field dari `plugins/linux/smb3keys.py`; offset `cifs_ses.Suid` (160, 144, 120) dari ketiga ISF di `isf/`; angka 102 dari 136 frame dan nama file dari sample publik.
 - **Penyederhanaan:** list kernel sebenarnya melingkar, `auth_key` menunjuk ke buffer terpisah, dan ISF tanpa catatan release hanya memicu warning. Ketiganya disebut di caption.
 - **Uji:** tidak ada teks yang tumpang tindih atau panah yang menembus kotak lain, semua panah terikat di kedua ujungnya, dan teks terbaca di lebar 850 px.
+
+## 2026-12-22 (commit 47): link sample publik
+- **Apa:** placeholder link di README (*The memory sample*) dan WRITEUP §9 diganti link folder Google Drive berisi sample publik.
+- **Kenapa:** memory sample wajib ada di submission. Folder di-upload Iqbal, 22 Des.
+- **Uji:** folder dibuka tanpa login: enam file ada; lima file kecil diunduh dan sama byte per byte dengan aslinya; ukuran `smb3-client.lime` sama (2147020832 byte). Iqbal juga membuka link-nya di jendela incognito.

@@ -441,7 +441,7 @@ The plugin flags this in the `Note` column for every AES-256 session. It does no
 | `smb3.pcap` | capture of TCP/445, from NEGOTIATE onward (136 frames) | `563c828e090d8a72a64a30e2b85bd9fbe3fa75a9e5fa743eb8ada5e9c26d7536` |
 | `ground_truth_keys.txt` | `smbinfo keys` output and `/proc/fs/cifs/DebugData` | `a91ef95abd6d889557c90b32b35f7d66fc085fc49cdb99daf6c1998153dde4b8` |
 
-Download: **(link added at submission)**.
+Download: [Google Drive folder](https://drive.google.com/drive/folders/1yfDQa8pd71SSisoO48EjI6pAgJ7pcsDs) (2 GB).
 
 The account `labuser` and its password are lab-only dummies, and the Samba account has been deleted from the lab server. The image contains traces of the lab's own SSH control sessions and a private (RFC 1918) gateway address of the lab's NAT network. Scans of the image for the host machine's name, user name and LAN addresses found no text matches; the only binary matches were bytes of kernel pointers.
 

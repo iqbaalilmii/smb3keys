@@ -162,7 +162,7 @@ Since version 0.8.0, the plugin leaves the session key out of the key file for s
 - the expected plugin output;
 - SHA256 hashes.
 
-The README describes how it was recorded and what it contains. Download: **(link added at submission)**.
+The README describes how it was recorded and what it contains. Download: [Google Drive folder](https://drive.google.com/drive/folders/1yfDQa8pd71SSisoO48EjI6pAgJ7pcsDs) (2 GB).
 
 ## References
 
