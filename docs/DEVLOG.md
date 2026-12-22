@@ -588,3 +588,12 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
   - WRITEUP §8: commit yang hanya mencatat hasil verifikasi memang tidak punya entri sendiri di file ini.
 - **Kenapa:** review eksternal; batas-batas ini belum tertulis lengkap.
 - **Kode:** tidak berubah.
+
+## 2026-12-22 (commit 52): `tests/run_regression.sh`
+- **Apa:** regression test kecil pada sample publik. Sample, perintah Volatility, dan folder simbol diberikan lewat argumen. Exit 0 kalau semua lolos, 1 kalau ada yang gagal, 2 kalau argumen atau file salah.
+  1. Output plugin sama dengan `expected_output.txt` (baris versi Volatility tidak dibandingkan).
+  2. ISF rilis lain (Debian 6.1) ditolak, tanpa session id atau key di output.
+  3. File `--dump` tidak memuat password walaupun memakai `--show-secrets`, baik sebagai teks maupun hex. Password diambil dari output plugin sendiri, jadi cek ini gagal kalau tidak ada password yang terbaca.
+- **Kenapa:** review eksternal; juri bisa mengulang tiga jaminan terpenting dengan satu perintah.
+- **Uji (asisten AI, 22 Des, `vol3` develop 2.29.0):** tiga PASS, exit 0, 2 menit 40 detik (satu kali pengukuran). Versi pertama yang berurutan butuh 3 menit 56 detik; sekarang cek 2 dan 3 berjalan bersamaan.
+- **Jalur gagal**, diuji dengan Volatility tiruan: output berbeda, Volatility exit 1, pesan penolakan hilang, key tercetak dengan ISF salah, password tidak terbaca, file dump tidak lengkap, password bocor sebagai teks, dan sebagai hex. Semuanya FAIL dengan exit 1.
