@@ -527,3 +527,9 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Apa:** kedua bagian itu sekarang berisi tindakan Iqbal dan status verifikasi (ronde 1–11 selesai, 12–13 menunggu Iqbal). Kode tidak berubah.
 - **Kenapa:** keputusan Iqbal, 22 Des.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-22 (commit 43): baris penulis di WRITEUP diperbaiki, juga di riwayat
+- **Apa:** baris penulis WRITEUP sekarang "Iqbal Ilmi (4Better), Indonesia". Keterangan tim yang keliru dihapus dari semua versi lama WRITEUP (commit 19–42 ditulis ulang), dan rujukan hash di file ini disesuaikan.
+- **Kenapa:** permintaan Iqbal. Keterangan itu tidak benar.
+- **Uji:** metadata ke-42 commit sama; kode, `isf/`, `LICENSE`, dan README di setiap commit identik.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
