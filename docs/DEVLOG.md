@@ -522,3 +522,8 @@ Fase dokumen. Perilaku kode tidak berubah (tetap v0.9.0).
 - **Kenapa:** keputusan Iqbal, 22 Des. Repo belum pernah dipublikasikan.
 - **Yang tidak berubah:** urutan, tanggal, dan penulis commit; file kode, tool, `isf/`, dan `LICENSE` di setiap commit.
 - **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
+
+## 2026-12-22 (commit 41): README Development process dan WRITEUP §8 diringkas
+- **Apa:** kedua bagian itu sekarang berisi tindakan Iqbal dan status verifikasi (ronde 1–11 selesai, 12–13 menunggu Iqbal). Kode tidak berubah.
+- **Kenapa:** keputusan Iqbal, 22 Des.
+- **Perintah verifikasi untuk Iqbal:** tidak ada (hanya dokumen).
