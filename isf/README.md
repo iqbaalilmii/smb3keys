@@ -1,12 +1,13 @@
-# Prebuilt cifs.ko ISFs
+# Prebuilt module ISFs
 
-These are the `--cifs-isf` files for the three kernels `linux.smb3keys` was tested on. They were generated with `tools/make_cifs_isf.sh` (dwarf2json 0.9.0) from the distributions' kernel debug packages, and contain type layouts only: no symbols, no code.
+These are the `--cifs-isf` files for the three kernels `linux.smb3keys` was tested on, and the `--ksmbd-isf` file for the server kernel of the two-machine sample. They were generated with `tools/make_module_isf.sh` (or `make_cifs_isf.sh`, the same script for `cifs`) and dwarf2json 0.9.0 from the distributions' kernel debug packages, and contain type layouts only: no symbols, no code.
 
-| ISF | Kernel (`uname -r`) | Built from | SHA256 of the debug `cifs.ko` | SHA256 of the ISF |
+| ISF | Kernel (`uname -r`) | Built from | SHA256 of the debug module | SHA256 of the ISF |
 |---|---|---|---|---|
 | `cifs-6.8.0-149-generic.json.xz` | `6.8.0-149-generic` (Ubuntu 24.04) | `linux-image-unsigned-6.8.0-149-generic-dbgsym_6.8.0-149.149_amd64.ddeb` | `5a2e29bb700abe164cc5428180855b16b682b01836e9b164b0df1b260c6773c7` | `0563009f65d7198dae0bd7a38e2500bedec4432f71d31268cefe71b28e27e1d6` |
 | `cifs-5.15.0-204-generic.json.xz` | `5.15.0-204-generic` (Ubuntu 22.04) | `linux-image-unsigned-5.15.0-204-generic-dbgsym_5.15.0-204.214_amd64.ddeb` | `439bdb558687fe5fe3abb988a8af154c54e151d720092a8b74f896ca86e2ab9c` | `6443190e50c244f0605e5edbd6a348430bc2296ce111e29600cea84192e27f16` |
 | `cifs-6.1.0-50-amd64.json.xz` | `6.1.0-50-amd64` (Debian 12) | `linux-image-6.1.0-50-amd64-dbg_6.1.176-1_amd64.deb` | `3c35a3fae6f12309315ffc81b3b1be2c7296a12869d8fd97c1e2727f5e76c25c` | `321ff394baa6e589c8f41febfd110cbcf7c5341fc0bb85e499e465d06243b93a` |
+| `ksmbd-6.8.0-149-generic.json.xz` | `6.8.0-149-generic` (Ubuntu 24.04) | `linux-image-unsigned-6.8.0-149-generic-dbgsym_6.8.0-149.149_amd64.ddeb` | `e28ab85aa5675aa341d8a1e59c8a62c28f73b8db516cd44ea1573b7a9fb9a8ad` | `657538cdf695013519b76e9d0550f0b982c3911d7f3e6b6c417ef1990cbcd20b` |
 
 ## Checking them yourself
 
@@ -88,4 +89,4 @@ Results of steps 1 and 2 on the debug packages of the tested kernels:
 
 `make_module_isf.sh` rebuilds byte for byte the two cifs ISFs that `make_cifs_isf.sh` had made before it was generalized (6.8 and 6.1); the 5.15 ISF was built with it directly. It also refuses a `ksmbd.ko` passed as `cifs`, a Debian `cifs.ko` passed as Ubuntu, and a module without debug info.
 
-Only the ISF steps have been tried on a second module (`ksmbd`); no plugin reads ksmbd yet. Other modules whose state matters in an investigation are candidates for the same approach, but that has not been tried.
+The same approach was used on a second module: `linux.ksmbd_sessions` and `linux.ksmbd_files` read `ksmbd.ko` (see the [main README](../README.md)). Other modules whose state matters in an investigation are candidates for the same approach, but that has not been tried.

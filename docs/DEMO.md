@@ -1,6 +1,6 @@
 # Demo: from an encrypted capture to readable files
 
-`demo/demo.sh` runs the whole story on the public sample in five steps. It takes about two minutes, almost all of it for the Volatility run.
+`demo/demo.sh` runs the story of the client side, on the client-only sample (`2026-12-13_samba-final-2sessions`), in five steps. For the server side, use the [Quick start](../README.md#quick-start). It takes about two minutes, almost all of it for the Volatility run.
 
 1. **The capture.** 102 of the 136 frames are `Encrypted SMB3`, and no file name is visible.
 2. **The keys.** `linux.smb3keys` recovers the keys of both sessions (AES-128-GCM and AES-256-GCM) from the memory image.
@@ -10,10 +10,19 @@
 
 ## Running it
 
-From the directory that holds the repository (`smb3keys/`), the sample (`sample/`) and the kernel ISF (`symbols/linux/…`), as in the README's Quick start:
+You need the repository in `smb3keys/`, and the kernel ISF of Ubuntu 6.8.0-149 in `symbols/linux/`, as in steps 1 and 2 of the Quick start. Download the folder `2026-12-13_samba-final-2sessions` (2 GB) from the [Google Drive folder](https://drive.google.com/drive/folders/1yfDQa8pd71SSisoO48EjI6pAgJ7pcsDs) as `sample/`. Then:
 
 ```bash
+(cd sample && sha256sum -c SHA256SUMS)
 smb3keys/demo/demo.sh sample symbols
+```
+
+Or run the plugin yourself; the result should equal `sample/expected_output.txt`:
+
+```bash
+mkdir -p out-client
+vol -s symbols -p smb3keys/plugins -o out-client -f sample/smb3-client.lime \
+  linux.smb3keys --cifs-isf smb3keys/isf/cifs-6.8.0-149-generic.json.xz --dump
 ```
 
 - Leave out `symbols` if the kernel ISF is already in Volatility's own `symbols/linux/`.

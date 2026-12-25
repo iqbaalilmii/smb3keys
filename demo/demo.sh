@@ -13,7 +13,7 @@
 # Environment:
 #   VOL="..."      command that runs Volatility 3 (default: vol), e.g. VOL="python3 /opt/volatility3/vol.py"
 #   DEMO_PAUSE=1   wait for Enter before each step (useful when recording)
-# Needs: tshark, column. Everything the demo writes goes to a new directory under ${TMPDIR:-/tmp}.
+# Needs: tshark. Uses column, if it is installed, to align the table. Everything the demo writes goes to a new directory under ${TMPDIR:-/tmp}.
 set -euo pipefail
 if [ $# -lt 1 ] || [ $# -gt 2 ]; then sed -n '6,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2; fi
 SAMPLE="$1"; SYMBOLS="${2:-}"
@@ -23,6 +23,7 @@ IMAGE="$SAMPLE/smb3-client.lime"; PCAP="$SAMPLE/smb3.pcap"
 CIFS_ISF="$REPO/isf/cifs-6.8.0-149-generic.json.xz"
 for f in "$IMAGE" "$PCAP" "$CIFS_ISF"; do [ -f "$f" ] || { echo "missing: $f" >&2; exit 1; }; done
 command -v tshark > /dev/null || { echo "tshark not found" >&2; exit 1; }
+command -v column > /dev/null || column() { cat; }   # without it, the table is only separated by tabs
 OUT="$(mktemp -d "${TMPDIR:-/tmp}/smb3keys-demo.XXXXXX")"
 
 step() {

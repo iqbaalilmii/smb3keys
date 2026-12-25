@@ -25,14 +25,14 @@ What it does, for the session given with --session-id:
   4. Compares the derived keys with the keys given by --c2s, --s2c and --signing (for example
      the plugin's output), and checks the AES-CMAC signature of the final SESSION_SETUP response
      with the derived signing key and, for AES-256 sessions, also with the L = 128 variant
-     (README, "Signing key of AES-256 sessions"). The CMAC check needs the Python package
+     (docs/VALIDATION.md, "Signing key of AES-256 sessions"). The CMAC check needs the Python package
      "cryptography"; without it, that step is skipped.
 
 Exit status: 0 if every key given with --c2s/--s2c/--signing equals the derived one, 1 if one
 differs, 2 if the capture does not contain what is needed (or tshark failed).
 
-Example: the README, section "Validation", runs it on the public sample with the keys from
-the sample's expected_output.txt, and shows the expected output.
+Example: docs/VALIDATION.md, section "Repeating the KDF and signing check", runs it on the client-only
+sample with the keys from that sample's expected_output.txt, and shows the expected output.
 """
 
 import argparse
